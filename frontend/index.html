@@ -3,198 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WeldSight-Q — Radiographic Weld Inspection Workbench</title>
+  <title>WeldSight-Q — Radiographic Weld Inspection Platform</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="header-bar">
-    <div class="brand-group">
-      <div class="brand-mark">WQ</div>
-      <div>
-        <div class="brand-name">WeldSight-Q <span class="badge badge-info">3-Model QGSE</span></div>
-        <div class="brand-sub">Quality-Aware Radiographic Weld Screening</div>
-      </div>
-    </div>
-
-    <nav class="top-tabs" id="topTabs">
-      <button class="tab-btn active" data-tab="workbench">Inspection Workbench</button>
-      <button class="tab-btn" data-tab="history">Audit History</button>
-      <button class="tab-btn" data-tab="analytics">Model &amp; Research Analytics (E1–E8)</button>
-    </nav>
-
-    <div class="header-status">
-      <span id="healthBadge" class="badge badge-info">Connecting...</span>
-      <button class="btn btn-sm" id="refreshBtn">Refresh</button>
-    </div>
-  </header>
-
-  <main class="container">
-    <div class="notice-strip">
-      <span><strong>Screening Prototype Notice:</strong> Automated states (<code>PREDICTION</code>, <code>POTENTIAL_DEFECT</code>, <code>HUMAN_REVIEW</code>) are research screening aids—not certified NDT acceptance.</span>
-      <span class="mono" style="color:#9fb2c9;">ResNet18 (PyTorch) + EfficientNetB0 (Keras) + U-Net (Keras)</span>
-    </div>
-
-    <!-- ==================== TAB 1: UNIFIED INSPECTION WORKBENCH ==================== -->
-    <section id="tab-workbench" class="view-panel active">
-      <!-- Live KPI & Model Summary -->
-      <div class="kpi-strip" id="workbenchKpis"></div>
-
-      <!-- Persistent Always-Ready Upload & Re-input Dock -->
-      <div class="ingest-dock">
-        <div class="dropzone-inline" id="mainDropzone">
-          <div>
-            <div class="dropzone-text-title" id="dropTitle">Drop X-ray(s) here or click to select — inspect or re-input anytime without leaving this page</div>
-            <div class="dropzone-text-sub" id="dropSub">Supports single or multi-file batch (.png, .jpg, .bmp, .tif). Original pixel array is preserved untouched.</div>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div>
+          <div class="brand-mark-row">
+            <div class="brand-square">WQ</div>
+            <div class="brand-title">WeldSight-Q</div>
           </div>
-          <span class="btn btn-sm">Browse File(s)</span>
-          <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" multiple style="display:none;" />
+          <div class="brand-sub">Industrial Radiographic Screening</div>
         </div>
-
-        <div class="ingest-controls">
-          <label class="toggle-chip"><input type="checkbox" id="optGradcam" checked /> Grad-CAM</label>
-          <label class="toggle-chip"><input type="checkbox" id="optSeg" checked /> U-Net Mask</label>
-          <button class="btn btn-primary" id="runInspectBtn" disabled>Run Screening</button>
-        </div>
+        <button class="mobile-nav-toggle" id="mobileNavBtn" type="button">Menu</button>
       </div>
 
-      <div id="inspectStatusBar" style="display:none;"></div>
-      <div id="batchQueueCard" class="card" style="display:none;">
-        <div class="card-head" style="margin-bottom:8px;">
-          <div class="card-title">Batch Screening Queue <span id="batchCountLabel" class="card-sub"></span></div>
-          <div class="card-sub">Click any radiograph below to inspect its masks, Grad-CAM, and QGSE evidence</div>
-        </div>
-        <div class="batch-strip" id="batchStrip"></div>
+      <nav class="sidebar-nav" id="sidebarNav" aria-label="Primary Navigation">
+        <button class="nav-item active" data-route="workbench" type="button">Inspection Workbench</button>
+        <button class="nav-item" data-route="history" type="button">Inspection History</button>
+        <button class="nav-item" data-route="performance" type="button">Model Performance</button>
+        <button class="nav-item" data-route="analytics" type="button">Research Analytics</button>
+        <button class="nav-item" data-route="config" type="button">Model Configuration</button>
+        <button class="nav-item" data-route="settings" type="button">Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="sidebarSystemStatus"></div>
+        <div class="mono" style="color:var(--text-muted);">3 Core Models | QGSE v1.0</div>
       </div>
+    </aside>
 
-      <!-- Main Side-by-Side Inspection Stage + Evidence Panel -->
-      <div id="activeResultEmpty" class="card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">Ready for Radiographic Screening</div>
-            <div class="card-sub">Drop a single image or batch above, or click any previous inspection below to open it right here.</div>
-          </div>
-        </div>
-        <div id="quickRecentTable"></div>
-      </div>
+    <main class="main-workspace">
+      <div class="workspace-inner" id="workspaceRoot"></div>
+    </main>
+  </div>
 
-      <div id="activeResultArea" style="display:none; flex-direction:column; gap:16px;">
-        <div class="workbench-grid">
-          <!-- LEFT: INTERACTIVE VISUALIZATION STUDIO -->
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <div class="card-title" id="resHeaderTitle">Radiograph &amp; Localization Studio</div>
-                <div class="card-sub" id="resHeaderSub"></div>
-              </div>
-              <div style="display:flex; gap:6px;">
-                <button class="btn btn-sm" id="viewModeStageBtn">Focused Stage</button>
-                <button class="btn btn-sm" id="viewModeGridBtn">6-Panel Grid</button>
-              </div>
-            </div>
-
-            <div id="focusedStageContainer">
-              <div class="stage-toolbar" id="layerButtons"></div>
-              <div class="stage-viewport">
-                <div class="stage-image-box" id="stageImageBox"></div>
-                <div id="overlaySliderRow" style="display:flex; align-items:center; gap:10px; width:100%; max-width:440px;">
-                  <span class="card-sub" style="min-width:95px;">Overlay Alpha</span>
-                  <input type="range" id="alphaSlider" min="0" max="100" value="85" style="flex:1;" />
-                  <span class="mono card-sub" id="alphaVal">85%</span>
-                </div>
-                <div class="card-sub" id="stageCaption" style="text-align:center;"></div>
-              </div>
-            </div>
-
-            <div id="gridStageContainer" style="display:none;">
-              <div class="visual-grid-6" id="sixPanelGrid"></div>
-            </div>
-          </div>
-
-          <!-- RIGHT: QGSE DECISION, DUAL CLASSIFIERS, QUALITY, REVIEW & EXPORT -->
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            <div class="decision-hero" id="decisionHero"></div>
-
-            <div class="grid-2" style="gap:12px;">
-              <div class="card" id="resnetCard"></div>
-              <div class="card" id="effnetCard"></div>
-            </div>
-
-            <div class="card" id="qualityAndDisagreementCard"></div>
-
-            <div class="card" id="reviewAndExportCard"></div>
-          </div>
-        </div>
-
-        <!-- Compact recent history strip right inside Workbench for 1-click switching -->
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title">Recent Inspections (Click Row to Switch)</div>
-            <button class="btn btn-sm" data-goto-tab="history">Open Full Audit History</button>
-          </div>
-          <div id="workbenchRecentTable"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 2: AUDIT HISTORY ==================== -->
-    <section id="tab-history" class="view-panel">
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">SQLite Inspection Audit Trail</div>
-            <div class="card-sub">Click any row to load its full visuals and QGSE rationale into the Inspection Workbench</div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <select id="filterDecision">
-              <option value="">All Decisions</option>
-              <option value="PREDICTION">PREDICTION</option>
-              <option value="POTENTIAL_DEFECT">POTENTIAL_DEFECT</option>
-              <option value="HUMAN_REVIEW">HUMAN_REVIEW</option>
-            </select>
-            <select id="filterQuality">
-              <option value="">All Quality Tiers</option>
-              <option value="Good">Good</option>
-              <option value="Acceptable">Acceptable</option>
-              <option value="Uncertain">Uncertain</option>
-              <option value="Poor">Poor</option>
-            </select>
-            <select id="filterReview">
-              <option value="">All Review Status</option>
-              <option value="pending">Pending Review</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="escalated">Escalated</option>
-              <option value="auto_screened">Auto Screened</option>
-            </select>
-            <button class="btn btn-sm btn-primary" id="applyFilterBtn">Apply Filter</button>
-          </div>
-        </div>
-        <div id="historyTableBox"></div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 3: RESEARCH & MODEL ANALYTICS (E1-E8) ==================== -->
-    <section id="tab-analytics" class="view-panel">
-      <div class="card" style="padding:12px 16px;">
-        <div class="card-head" style="margin-bottom:0;">
-          <div>
-            <div class="card-title">Experimental Validation Suite (RIAWELC-RS v1.0.0)</div>
-            <div class="card-sub">Validation-fitted calibration &amp; thresholds (N=3,572) evaluated on held-out test split (N=2,729; 6 source radiographs)</div>
-          </div>
-          <div class="subtabs" id="analyticsSubtabs">
-            <button class="layer-pill active" data-sub="models">E1–E4 Models &amp; U-Net</button>
-            <button class="layer-pill" data-sub="calibration">E6 Calibration &amp; Quality</button>
-            <button class="layer-pill" data-sub="qgse">E5, E7 &amp; E8 Robustness + QGSE</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="analyticsSubModels"></div>
-      <div id="analyticsSubCalibration" style="display:none;"></div>
-      <div id="analyticsSubQgse" style="display:none;"></div>
-    </section>
-  </main>
-
-  <script src="/static/app.js"></script>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

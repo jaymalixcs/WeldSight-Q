@@ -150,6 +150,12 @@ class InspectionRepository:
         decision_state: str | None = None,
         quality_label: str | None = None,
         review_status: str | None = None,
+        predicted_defect: str | None = None,
+        search: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        sort_by: str = "timestamp_utc",
+        sort_dir: str = "desc",
     ) -> Dict[str, Any]:
         clauses: List[str] = []
         params: List[Any] = []
@@ -162,6 +168,30 @@ class InspectionRepository:
         if review_status:
             clauses.append("human_review_status = ?")
             params.append(review_status)
+        if predicted_defect:
+            clauses.append("(displayed_class = ? OR resnet18_class = ? OR efficientnetb0_class = ?)")
+            params.extend([predicted_defect, predicted_defect, predicted_defect])
+        if search:
+            like = f"%{search.strip()}%"
+            clauses.append("(inspection_id LIKE ? OR filename LIKE ?)")
+            params.extend([like, like])
+        if date_from:
+            clauses.append("timestamp_utc >= ?")
+            params.append(date_from)
+        if date_to:
+            clauses.append("timestamp_utc <= ?")
+            params.append(date_to + "T23:59:59.999999+00:00" if len(date_to) == 10 else date_to)
+
+        allowed_sorts = {
+            "timestamp_utc": "timestamp_utc",
+            "combined_confidence": "combined_confidence",
+            "quality_score": "quality_score",
+            "js_divergence": "js_divergence",
+            "filename": "filename",
+            "decision_state": "decision_state",
+        }
+        order_col = allowed_sorts.get(sort_by, "timestamp_utc")
+        order_dir = "ASC" if str(sort_dir).lower() == "asc" else "DESC"
 
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         conn = get_connection(self.db_path)
@@ -170,15 +200,15 @@ class InspectionRepository:
             rows = conn.execute(
                 f"""
                 SELECT inspection_id, timestamp_utc, filename, width, height,
-                       resnet18_class, resnet18_confidence,
-                       efficientnetb0_class, efficientnetb0_confidence,
+                       resnet18_class, resnet18_confidence, resnet18_time_ms,
+                       efficientnetb0_class, efficientnetb0_confidence, efficientnetb0_time_ms,
                        models_agree, consensus_class, js_divergence,
                        quality_label, quality_score,
                        decision_state, displayed_class, combined_confidence,
-                       requires_human_review, human_review_status, segmentation_available,
-                       artifacts_json
+                       requires_human_review, human_review_status, reviewer_notes, reviewed_at_utc,
+                       segmentation_available, artifacts_json
                 FROM inspections {where}
-                ORDER BY timestamp_utc DESC
+                ORDER BY {order_col} {order_dir}
                 LIMIT ? OFFSET ?
                 """,
                 [*params, limit, offset],
@@ -243,6 +273,9 @@ class InspectionRepository:
                 SELECT AVG(models_agree) AS agree_rate,
                        AVG(requires_human_review) AS review_rate,
                        AVG(js_divergence) AS mean_jsd,
+                       AVG(resnet18_time_ms) AS avg_rn_ms,
+                       AVG(efficientnetb0_time_ms) AS avg_eff_ms,
+                       MAX(timestamp_utc) AS last_inspection_utc,
                        SUM(CASE WHEN human_review_status = 'pending' THEN 1 ELSE 0 END) AS pending
                 FROM inspections
                 """
@@ -255,6 +288,9 @@ class InspectionRepository:
                 "human_review_rate": round(float(agg["review_rate"]), 4),
                 "pending_reviews": int(agg["pending"] or 0),
                 "mean_js_divergence": round(float(agg["mean_jsd"]), 4),
+                "avg_resnet18_ms": round(float(agg["avg_rn_ms"]), 2) if agg["avg_rn_ms"] is not None else None,
+                "avg_efficientnetb0_ms": round(float(agg["avg_eff_ms"]), 2) if agg["avg_eff_ms"] is not None else None,
+                "last_inspection_utc": agg["last_inspection_utc"],
             }
         finally:
             conn.close()

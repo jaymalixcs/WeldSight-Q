@@ -109,8 +109,23 @@ class TestWeldSightAPIIntegration(unittest.TestCase):
         self.assertEqual(b["failed"], 1)
 
     def test_04_compare_analytics_and_frontend(self):
-        self.assertEqual(self.client.get("/api/models/compare").status_code, 200)
-        self.assertEqual(self.client.get("/api/analytics/summary").status_code, 200)
+        r_cmp = self.client.get("/api/models/compare")
+        self.assertEqual(r_cmp.status_code, 200)
+        cmp_data = r_cmp.json()
+        self.assertIn("baseline_comparison", cmp_data)
+
+        r_ana = self.client.get("/api/analytics/summary")
+        self.assertEqual(r_ana.status_code, 200)
+
+        r_cfg = self.client.get("/api/config")
+        self.assertEqual(r_cfg.status_code, 200)
+        self.assertIn("qgse", r_cfg.json())
+
+        # History search, defect filter, and sorting
+        r_hist_q = self.client.get("/api/inspection/history?search=WSQ-&sort_by=combined_confidence&sort_dir=desc")
+        self.assertEqual(r_hist_q.status_code, 200)
+        self.assertGreaterEqual(r_hist_q.json()["total"], 1)
+
         r_ui = self.client.get("/")
         self.assertEqual(r_ui.status_code, 200)
         self.assertIn("WeldSight-Q", r_ui.text)

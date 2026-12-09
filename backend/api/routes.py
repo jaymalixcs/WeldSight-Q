@@ -111,6 +111,12 @@ def inspection_history(
     decision_state: Optional[str] = Query(default=None),
     quality_label: Optional[str] = Query(default=None),
     review_status: Optional[str] = Query(default=None),
+    predicted_defect: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    date_from: Optional[str] = Query(default=None),
+    date_to: Optional[str] = Query(default=None),
+    sort_by: str = Query(default="timestamp_utc"),
+    sort_dir: str = Query(default="desc"),
 ):
     svc = _get_service(request)
     return svc.repo.list_history(
@@ -119,6 +125,12 @@ def inspection_history(
         decision_state=decision_state,
         quality_label=quality_label,
         review_status=review_status,
+        predicted_defect=predicted_defect,
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
     )
 
 
@@ -188,3 +200,9 @@ def models_compare(request: Request):
 def analytics_summary(request: Request):
     svc = _get_service(request)
     return svc.get_analytics_summary()
+
+
+@router.get("/config")
+def get_system_config(request: Request):
+    svc = _get_service(request)
+    return svc.cfg

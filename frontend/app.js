@@ -1,822 +1,1472 @@
-const CLASSES = ["crack", "lack_of_penetration", "no_defect", "porosity"];
+import {
+  renderBarChart,
+  renderConfusionMatrix,
+  renderLinePlot,
+} from "/static/charts.js";
+import {
+  AuditTimeline,
+  CANONICAL_CLASSES,
+  EmptyState,
+  ErrorState,
+  InspectionTable,
+  LoadingState,
+  MetricStrip,
+  ModelDisagreementPanel,
+  ModelPredictionPanel,
+  PageHeader,
+  QGSEDecisionPanel,
+  QualityAssessmentPanel,
+  ReviewPanel,
+  SystemStatus,
+  ToastNotification,
+  esc,
+  fmtNum,
+  pct,
+} from "/static/components.js";
+
+const SETTINGS_KEY = "weldsight_q_workstation_settings_v1";
+
+function loadSettings() {
+  const defaults = {
+    defaultGradcam: true,
+    defaultSegmentation: true,
+    defaultOverlayOpacity: 75,
+    defaultCompareMode: false,
+    compactTables: false,
+    reducedMotion: false,
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    return { ...defaults, ...saved };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveSettings(next) {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  document.documentElement.classList.toggle("reduced-motion", Boolean(next.reducedMotion));
+}
 
 const state = {
-  activeTab: "workbench",
-  analyticsSub: "models",
-  selectedFiles: [],
-  batchItems: [],
-  currentInspection: null,
-  activeLayer: "unet_overlay",
-  viewMode: "stage", // 'stage' | 'grid'
+  route: "workbench",
+  previousRoute: "workbench",
+  loading: true,
+  backendError: null,
+
   modelsStatus: null,
   compareData: null,
   analyticsData: null,
-  historyData: null,
+  configData: null,
+  settings: loadSettings(),
+
+  // Upload & Queue
+  queuedFiles: [], // { id, file, name, size, previewUrl, dimsText, status, inspectionId, error }
+  uploading: false,
+  uploadProgress: 0,
+  optGradcam: true,
+  optSegmentation: true,
+
+  // Workbench history table state
+  wbHistory: { items: [], total: 0, limit: 8, offset: 0 },
+  wbFilters: { search: "", decision_state: "", quality_label: "", review_status: "", sort_by: "timestamp_utc", sort_dir: "desc" },
+
+  // Dedicated History page state
+  fullHistory: { items: [], total: 0, limit: 20, offset: 0 },
+  histFilters: { search: "", predicted_defect: "", decision_state: "", quality_label: "", review_status: "", date_from: "", date_to: "", sort_by: "timestamp_utc", sort_dir: "desc" },
+
+  // Detailed Inspection Result & Radiograph Viewer state
+  activeInspection: null,
+  viewer: {
+    mode: "original", // original | resnet_gradcam | effnet_gradcam | unet_seg | overlay
+    compareSync: false,
+    showOriginalHold: false,
+    zoom: 1.0,
+    panX: 0,
+    panY: 0,
+    contrastPct: 100,
+    overlayOpacity: 75,
+  },
+  performanceTab: "test", // test | validation | live
 };
 
-function esc(v) {
-  return String(v ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-function pct(v, d = 1) {
-  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
-  return `${(Number(v) * 100).toFixed(d)}%`;
-}
-
-function num(v, d = 4) {
-  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
-  return Number(v).toFixed(d);
-}
+state.optGradcam = state.settings.defaultGradcam;
+state.optSegmentation = state.settings.defaultSegmentation;
+state.viewer.overlayOpacity = state.settings.defaultOverlayOpacity;
+state.viewer.compareSync = state.settings.defaultCompareMode;
+document.documentElement.classList.toggle("reduced-motion", Boolean(state.settings.reducedMotion));
 
 async function apiFetch(url, opts = {}) {
   const res = await fetch(url, opts);
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try {
-      const err = await res.json();
-      msg = err.detail || msg;
-    } catch (_) {}
+      const data = await res.json();
+      msg = data.detail || msg;
+    } catch {
+      // ignore non-JSON error body
+    }
     throw new Error(msg);
   }
   return res.json();
 }
 
-// ==================== NAVIGATION ====================
-function switchTab(tabId) {
-  state.activeTab = tabId;
-  document.querySelectorAll(".view-panel").forEach((el) => el.classList.remove("active"));
-  document.getElementById(`tab-${tabId}`).classList.add("active");
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tabId);
+function updateSidebarNav() {
+  document.querySelectorAll("#sidebarNav .nav-item").forEach((btn) => {
+    const activeRoute = state.route === "detail" ? state.previousRoute : state.route;
+    btn.classList.toggle("active", btn.dataset.route === activeRoute);
   });
-  if (tabId === "history") loadHistory();
-  if (tabId === "analytics") renderAnalytics();
+  const sideStatus = document.getElementById("sidebarSystemStatus");
+  if (sideStatus) sideStatus.innerHTML = SystemStatus({ modelsStatus: state.modelsStatus });
 }
 
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-});
-
-document.addEventListener("click", (e) => {
-  const gotoBtn = e.target.closest("[data-goto-tab]");
-  if (gotoBtn) switchTab(gotoBtn.dataset.gotoTab);
-});
-
-document.querySelectorAll("#analyticsSubtabs .layer-pill").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    state.analyticsSub = btn.dataset.sub;
-    document.querySelectorAll("#analyticsSubtabs .layer-pill").forEach((b) => {
-      b.classList.toggle("active", b.dataset.sub === state.analyticsSub);
-    });
-    renderAnalytics();
-  });
-});
-
-// ==================== DATA LOADING ====================
-async function refreshAll() {
+async function fetchCoreState() {
+  state.backendError = null;
   try {
-    const [modelsStatus, analytics, compare, history] = await Promise.all([
+    const [modelsStatus, compareData, analyticsData, configData] = await Promise.all([
       apiFetch("/api/models/status"),
-      apiFetch("/api/analytics/summary"),
       apiFetch("/api/models/compare"),
-      apiFetch("/api/inspection/history?limit=20"),
+      apiFetch("/api/analytics/summary"),
+      apiFetch("/api/config").catch(() => null),
     ]);
     state.modelsStatus = modelsStatus;
-    state.analyticsData = analytics;
-    state.compareData = compare;
-    state.historyData = history;
-
-    const allLoaded = modelsStatus.models.every((m) => m.loaded);
-    const badge = document.getElementById("healthBadge");
-    badge.textContent = allLoaded ? "3/3 Core Models Online" : "Partial Model Load";
-    badge.className = `badge ${allLoaded ? "badge-ok" : "badge-HUMAN_REVIEW"}`;
-
-    renderWorkbenchKpis();
-    renderRecentTables();
-    if (state.activeTab === "history") renderHistoryTable(history);
-    if (state.activeTab === "analytics") renderAnalytics();
+    state.compareData = compareData;
+    state.analyticsData = analyticsData;
+    state.configData = configData || analyticsData?.config_thresholds || null;
   } catch (err) {
-    const badge = document.getElementById("healthBadge");
-    badge.textContent = `Offline: ${err.message}`;
-    badge.className = "badge badge-HUMAN_REVIEW";
+    state.backendError = err.message || "Backend unavailable";
   }
+  updateSidebarNav();
 }
 
-document.getElementById("refreshBtn").addEventListener("click", refreshAll);
-
-// ==================== KPI STRIP ====================
-function renderWorkbenchKpis() {
-  const live = state.analyticsData?.live_database || {};
-  const base = state.compareData?.baseline_comparison;
-  const qgse = state.analyticsData?.selective_prediction?.qgse_test_summary;
-  const models = state.modelsStatus?.models || [];
-  const loadedCount = models.filter((m) => m.loaded).length;
-
-  document.getElementById("workbenchKpis").innerHTML = `
-    <div class="kpi-tile">
-      <div class="kpi-label">Pipeline Runtime</div>
-      <div class="kpi-val">${loadedCount} / 3 Models</div>
-      <div class="kpi-sub">Sequential PyTorch + TF/Keras</div>
-    </div>
-    <div class="kpi-tile">
-      <div class="kpi-label">Live Audit Records</div>
-      <div class="kpi-val">${live.total_inspections ?? 0}</div>
-      <div class="kpi-sub">Pending review: ${live.pending_reviews ?? 0}</div>
-    </div>
-    <div class="kpi-tile">
-      <div class="kpi-label">Live Agreement / JSD</div>
-      <div class="kpi-val">${live.agreement_rate !== null && live.agreement_rate !== undefined ? pct(live.agreement_rate, 1) : "—"}</div>
-      <div class="kpi-sub">Mean JSD: ${num(live.mean_js_divergence, 4)}</div>
-    </div>
-    <div class="kpi-tile">
-      <div class="kpi-label">Test Baseline (E1 / E2)</div>
-      <div class="kpi-val">${base ? `${pct(base.resnet18.accuracy, 1)} / ${pct(base.efficientnetb0.accuracy, 1)}` : "—"}</div>
-      <div class="kpi-sub">Consensus: ${base ? pct(base.dual_consensus.accuracy, 1) : "—"}</div>
-    </div>
-    <div class="kpi-tile">
-      <div class="kpi-label">QGSE Test Accepted Acc</div>
-      <div class="kpi-val">${qgse ? pct(qgse.accepted_accuracy, 2) : "—"}</div>
-      <div class="kpi-sub">${qgse ? `Cov ${pct(qgse.coverage, 1)} | Miss ${pct(qgse.defect_miss_rate, 2)}` : "—"}</div>
-    </div>
-  `;
+async function fetchHistoryFor(target, filters) {
+  const params = new URLSearchParams({
+    limit: String(target.limit),
+    offset: String(target.offset),
+    sort_by: filters.sort_by || "timestamp_utc",
+    sort_dir: filters.sort_dir || "desc",
+  });
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v && k !== "sort_by" && k !== "sort_dir") params.set(k, v);
+  });
+  const data = await apiFetch(`/api/inspection/history?${params.toString()}`);
+  target.items = data.items || [];
+  target.total = data.total || 0;
 }
 
-// ==================== PERSISTENT UPLOAD / RE-INPUT DOCK ====================
-const mainDrop = document.getElementById("mainDropzone");
-const fileInput = document.getElementById("fileInput");
-const runBtn = document.getElementById("runInspectBtn");
-
-function handleFileSelection(fileList) {
-  const files = Array.from(fileList || []);
-  if (!files.length) return;
-  state.selectedFiles = files;
-  runBtn.disabled = false;
-  if (files.length === 1) {
-    document.getElementById("dropTitle").textContent = `Selected: ${files[0].name} (${(files[0].size / 1024).toFixed(1)} KB)`;
-    document.getElementById("dropSub").textContent = "Click 'Run Screening' or drop a different file anytime to replace.";
-    runBtn.textContent = "Run Screening";
-  } else {
-    document.getElementById("dropTitle").textContent = `Selected ${files.length} radiographs for sequential batch screening`;
-    document.getElementById("dropSub").textContent = files.slice(0, 4).map((f) => f.name).join(", ") + (files.length > 4 ? ` +${files.length - 4} more` : "");
-    runBtn.textContent = `Screen Batch (${files.length})`;
-  }
-}
-
-mainDrop.addEventListener("click", () => fileInput.click());
-mainDrop.addEventListener("dragover", (e) => { e.preventDefault(); mainDrop.classList.add("dragover"); });
-mainDrop.addEventListener("dragleave", () => mainDrop.classList.remove("dragover"));
-mainDrop.addEventListener("drop", (e) => {
-  e.preventDefault();
-  mainDrop.classList.remove("dragover");
-  handleFileSelection(e.dataTransfer.files);
-});
-fileInput.addEventListener("change", () => handleFileSelection(fileInput.files));
-
-runBtn.addEventListener("click", async () => {
-  const files = state.selectedFiles;
-  if (!files.length) return;
-  const incCam = document.getElementById("optGradcam").checked;
-  const incSeg = document.getElementById("optSeg").checked;
-  const statusBar = document.getElementById("inspectStatusBar");
-
-  runBtn.disabled = true;
-  statusBar.style.display = "block";
-  statusBar.innerHTML = `<span class="badge badge-info">Running ResNet18 + EfficientNetB0 + U-Net + Quality + QGSE on ${files.length} file(s)...</span>`;
-
-  try {
-    if (files.length === 1) {
-      const fd = new FormData();
-      fd.append("file", files[0]);
-      const report = await apiFetch(`/api/inspect?include_gradcam=${incCam}&include_segmentation=${incSeg}`, {
-        method: "POST",
-        body: fd,
-      });
-      state.batchItems = [];
-      document.getElementById("batchQueueCard").style.display = "none";
-      renderInspectionInWorkbench(report);
-      statusBar.innerHTML = `<span class="badge badge-ok">Completed ${esc(report.inspection_id)} in ${report.total_pipeline_ms} ms — drop another X-ray anytime above to re-run</span>`;
-    } else {
-      const fd = new FormData();
-      files.forEach((f) => fd.append("files", f));
-      const res = await apiFetch(`/api/inspect/batch?include_gradcam=${incCam}&include_segmentation=${incSeg}`, {
-        method: "POST",
-        body: fd,
-      });
-      state.batchItems = res.results;
-      renderBatchQueue(res);
-      const firstOk = res.results.find((r) => r.status === "ok" && r.report);
-      if (firstOk) renderInspectionInWorkbench(firstOk.report);
-      statusBar.innerHTML = `<span class="badge badge-ok">Batch complete: ${res.succeeded}/${res.total_files} succeeded, ${res.failed} failed</span>`;
+async function refreshAll() {
+  state.loading = true;
+  render();
+  await fetchCoreState();
+  if (!state.backendError) {
+    try {
+      await Promise.all([
+        fetchHistoryFor(state.wbHistory, state.wbFilters),
+        fetchHistoryFor(state.fullHistory, state.histFilters),
+      ]);
+    } catch (err) {
+      state.backendError = err.message;
     }
-    await refreshAll();
-  } catch (err) {
-    statusBar.innerHTML = `<span class="badge badge-HUMAN_REVIEW">Error: ${esc(err.message)}</span>`;
-  } finally {
-    runBtn.disabled = false;
   }
-});
-
-function renderBatchQueue(res) {
-  const card = document.getElementById("batchQueueCard");
-  card.style.display = "block";
-  document.getElementById("batchCountLabel").textContent = `(${res.succeeded} OK, ${res.failed} Failed)`;
-  document.getElementById("batchStrip").innerHTML = res.results.map((item, idx) => {
-    if (item.status !== "ok") {
-      return `<div class="batch-chip"><span class="badge badge-HUMAN_REVIEW">ERR</span><span>${esc(item.filename)}</span></div>`;
-    }
-    const isActive = state.currentInspection?.inspection_id === item.inspection_id;
-    return `
-      <div class="batch-chip ${isActive ? "active" : ""}" onclick="selectBatchReport(${idx})">
-        <span class="badge badge-${item.decision_state}">${esc(item.decision_state)}</span>
-        <div>
-          <div style="font-weight:600;">${esc(item.filename)}</div>
-          <div class="card-sub mono">${esc(item.displayed_class)} (${pct(item.combined_confidence, 0)})</div>
-        </div>
-      </div>
-    `;
-  }).join("");
+  state.loading = false;
+  render();
 }
 
-window.selectBatchReport = function (idx) {
-  const item = state.batchItems[idx];
-  if (item?.report) {
-    renderInspectionInWorkbench(item.report);
-    renderBatchQueue({
-      total_files: state.batchItems.length,
-      succeeded: state.batchItems.filter((x) => x.status === "ok").length,
-      failed: state.batchItems.filter((x) => x.status !== "ok").length,
-      results: state.batchItems,
-    });
-  }
-};
-
-window.loadInspectionIntoWorkbench = async function (inspectionId) {
+async function openInspectionDetail(inspectionId) {
   try {
     const rec = await apiFetch(`/api/inspection/${encodeURIComponent(inspectionId)}`);
-    renderInspectionInWorkbench(rec);
-    switchTab("workbench");
-    window.scrollTo({ top: 180, behavior: "smooth" });
+    state.activeInspection = rec;
+    if (state.route !== "detail") state.previousRoute = state.route;
+    state.route = "detail";
+    state.viewer.zoom = 1.0;
+    state.viewer.panX = 0;
+    state.viewer.panY = 0;
+    state.viewer.contrastPct = 100;
+    state.viewer.showOriginalHold = false;
+    // Choose an informative default available view
+    const art = rec.artifacts || {};
+    state.viewer.mode = art.unet_overlay ? "overlay" : "original";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (err) {
-    alert(`Could not load inspection: ${err.message}`);
+    ToastNotification(`Failed to load inspection: ${err.message}`, "error");
   }
-};
-
-// ==================== WORKBENCH INSPECTION RENDERER ====================
-function renderProbBarsHtml(probsObj, effStyle = false) {
-  return CLASSES.map((cls) => {
-    const p = probsObj?.[cls] ?? 0;
-    return `
-      <div class="prob-row">
-        <span class="mono">${esc(cls)}</span>
-        <div class="prob-track"><div class="prob-fill ${effStyle ? "eff" : ""}" style="width:${(p * 100).toFixed(1)}%"></div></div>
-        <span class="mono" style="text-align:right;">${pct(p, 1)}</span>
-      </div>
-    `;
-  }).join("");
 }
 
-function renderStageLayers(r) {
-  const art = r.artifacts || {};
-  const rn = r.models.resnet18;
-  const eff = r.models.efficientnetb0;
-  const seg = r.segmentation;
-
-  const layers = [
-    { key: "original", label: "Original X-ray", overlayUrl: null, note: "Unmodified original radiographic patch preserved for audit." },
-    { key: "unet_overlay", label: "U-Net Overlay", overlayUrl: art.unet_overlay, note: `Weakly supervised U-Net localization (fg area ${pct(seg.foreground_area_fraction, 2)}, peak ${num(seg.peak_probability, 3)}). Not expert pixel ground truth.` },
-    { key: "unet_prob_map", label: "U-Net Prob Map", overlayUrl: art.unet_prob_map, note: `Sigmoid defect probability heatmap (p95=${num(seg.p95_probability, 3)}, regions=${seg.connected_components ?? 0}).` },
-    { key: "unet_mask", label: "U-Net Binary Mask", overlayUrl: art.unet_mask, note: `Thresholded foreground mask (p >= ${seg.mask_threshold ?? 0.5}).` },
-    { key: "gradcam_resnet18_overlay", label: `ResNet18 Grad-CAM`, overlayUrl: art.gradcam_resnet18_overlay, note: `Class-specific Grad-CAM (${rn.predicted_class}) on layer4[-1].conv2. Explanation aid only.` },
-    { key: "gradcam_effnet_overlay", label: `EffNetB0 Grad-CAM`, overlayUrl: art.gradcam_effnet_overlay, note: `Class-specific Grad-CAM (${eff.predicted_class}) on top_activation. Explanation aid only.` },
-  ].filter((l) => l.key === "original" || Boolean(art[l.key]));
-
-  if (!layers.some((l) => l.key === state.activeLayer)) {
-    state.activeLayer = layers[layers.length > 1 ? 1 : 0].key;
-  }
-
-  document.getElementById("layerButtons").innerHTML = layers.map((l) => `
-    <button class="layer-pill ${state.activeLayer === l.key ? "active" : ""}" onclick="setActiveLayer('${l.key}')">${esc(l.label)}</button>
-  `).join("");
-
-  const cur = layers.find((l) => l.key === state.activeLayer) || layers[0];
-  const alphaVal = Number(document.getElementById("alphaSlider").value) / 100;
-  const stageBox = document.getElementById("stageImageBox");
-  const sliderRow = document.getElementById("overlaySliderRow");
-
-  if (cur.key === "original" || !cur.overlayUrl) {
-    sliderRow.style.display = "none";
-    stageBox.innerHTML = `<img src="${esc(art.original)}" alt="Original Radiograph" />`;
-  } else {
-    sliderRow.style.display = "flex";
-    stageBox.innerHTML = `
-      <img src="${esc(art.original)}" alt="Original Base" />
-      <img id="stageOverlayImg" src="${esc(cur.overlayUrl)}" alt="${esc(cur.label)}" style="opacity:${alphaVal};" />
-    `;
-  }
-  document.getElementById("stageCaption").textContent = cur.note;
-
-  // Also populate 6-panel grid
-  document.getElementById("sixPanelGrid").innerHTML = layers.map((l) => `
-    <div class="mini-tile" onclick="focusLayerFromGrid('${l.key}')">
-      <img src="${esc(l.key === "original" ? art.original : l.overlayUrl)}" alt="${esc(l.label)}" />
-      <div class="mini-tile-title">${esc(l.label)}</div>
-      <div class="mini-tile-sub">Click to zoom</div>
-    </div>
-  `).join("");
+function navigateTo(route) {
+  state.route = route;
+  document.getElementById("sidebarNav")?.classList.remove("open");
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-window.setActiveLayer = function (key) {
-  state.activeLayer = key;
-  if (state.currentInspection) renderStageLayers(state.currentInspection);
-};
+// ==================== QUEUE & INSPECTION EXECUTION ====================
+function queueUploadedFiles(fileList) {
+  const allowed = new Set([".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"]);
+  const incoming = Array.from(fileList || []);
+  if (!incoming.length) return;
 
-window.focusLayerFromGrid = function (key) {
-  state.activeLayer = key;
-  setViewMode("stage");
-};
+  incoming.forEach((file) => {
+    const ext = file.name.includes(".") ? `.${file.name.split(".").pop().toLowerCase()}` : "";
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const validExt = allowed.has(ext);
+    const previewUrl = validExt ? URL.createObjectURL(file) : "";
+    const entry = {
+      id,
+      file,
+      name: file.name,
+      size: file.size,
+      previewUrl,
+      dimsText: validExt ? "Reading dimensions..." : "Unsupported extension",
+      status: validExt ? "queued" : "invalid",
+      inspectionId: null,
+      error: validExt ? null : `Unsupported format '${ext || "unknown"}'`,
+    };
+    state.queuedFiles.push(entry);
 
-function setViewMode(mode) {
-  state.viewMode = mode;
-  document.getElementById("focusedStageContainer").style.display = mode === "stage" ? "block" : "none";
-  document.getElementById("gridStageContainer").style.display = mode === "grid" ? "block" : "none";
-  document.getElementById("viewModeStageBtn").className = `btn btn-sm ${mode === "stage" ? "btn-primary" : ""}`;
-  document.getElementById("viewModeGridBtn").className = `btn btn-sm ${mode === "grid" ? "btn-primary" : ""}`;
-}
-
-document.getElementById("viewModeStageBtn").addEventListener("click", () => setViewMode("stage"));
-document.getElementById("viewModeGridBtn").addEventListener("click", () => setViewMode("grid"));
-document.getElementById("alphaSlider").addEventListener("input", (e) => {
-  const v = e.target.value;
-  document.getElementById("alphaVal").textContent = `${v}%`;
-  const img = document.getElementById("stageOverlayImg");
-  if (img) img.style.opacity = Number(v) / 100;
-});
-
-function renderInspectionInWorkbench(r) {
-  state.currentInspection = r;
-  document.getElementById("activeResultEmpty").style.display = "none";
-  document.getElementById("activeResultArea").style.display = "flex";
-
-  const meta = r.image_metadata;
-  const dec = r.qgse_decision;
-  const q = r.quality;
-  const rn = r.models.resnet18;
-  const eff = r.models.efficientnetb0;
-  const dis = r.disagreement;
-  const seg = r.segmentation;
-
-  document.getElementById("resHeaderTitle").innerHTML = `Radiograph Studio — <span class="mono">${esc(meta.filename)}</span>`;
-  document.getElementById("resHeaderSub").textContent = `ID: ${r.inspection_id} | ${meta.width}×${meta.height} (${meta.original_mode}) | Total pipeline: ${r.total_pipeline_ms} ms`;
-
-  setViewMode(state.viewMode);
-  renderStageLayers(r);
-
-  // QGSE Decision Hero
-  const reasonsHtml = dec.human_review_reasons.length
-    ? `<ul style="margin:4px 0 0; padding-left:18px; font-size:12px; color:#fca5a5;">${dec.human_review_reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
-    : `<div class="card-sub">All quality, calibration, agreement, and segmentation consistency checks satisfied.</div>`;
-
-  document.getElementById("decisionHero").innerHTML = `
-    <div class="decision-hero-top">
-      <div>
-        <div class="kpi-label">Quality-Gated Selective Ensemble (QGSE)</div>
-        <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
-          <span class="badge badge-${dec.decision_state}" style="font-size:13px; padding:5px 12px;">${esc(dec.decision_state)}</span>
-          <span class="mono" style="font-size:16px; font-weight:700;">${esc(dec.displayed_class)}</span>
-          <span class="mono card-sub">(${pct(dec.combined_confidence, 1)} calibrated)</span>
-        </div>
-      </div>
-      <div style="text-align:right;">
-        <div class="kpi-label">Review Status</div>
-        <span class="badge badge-${r.human_review_status}" style="margin-top:4px;">${esc(r.human_review_status)}</span>
-      </div>
-    </div>
-    ${reasonsHtml}
-  `;
-
-  // Individual Classifier Cards
-  document.getElementById("resnetCard").innerHTML = `
-    <div class="card-head" style="margin-bottom:8px;">
-      <div>
-        <div class="card-title">ResNet18 (PyTorch)</div>
-        <div class="card-sub mono">T=${r.calibration.resnet18_temperature} | ${rn.inference_time_ms} ms</div>
-      </div>
-      <span class="badge badge-info">${esc(rn.predicted_class)} (${pct(rn.confidence, 0)})</span>
-    </div>
-    ${renderProbBarsHtml(rn.calibrated_probabilities || rn.probabilities, false)}
-  `;
-
-  document.getElementById("effnetCard").innerHTML = `
-    <div class="card-head" style="margin-bottom:8px;">
-      <div>
-        <div class="card-title">EfficientNetB0 (Keras)</div>
-        <div class="card-sub mono">T=${r.calibration.efficientnetb0_temperature} | ${eff.inference_time_ms} ms</div>
-      </div>
-      <span class="badge badge-POTENTIAL_DEFECT">${esc(eff.predicted_class)} (${pct(eff.confidence, 0)})</span>
-    </div>
-    ${renderProbBarsHtml(eff.calibrated_probabilities || eff.probabilities, true)}
-  `;
-
-  // Quality + Disagreement + Segmentation Card
-  document.getElementById("qualityAndDisagreementCard").innerHTML = `
-    <div class="card-head" style="margin-bottom:10px;">
-      <div>
-        <div class="card-title">Image Quality Vector Q, Disagreement &amp; U-Net Consistency</div>
-        <div class="card-sub">${esc(dec.segmentation_notes)}</div>
-      </div>
-      <div style="display:flex; gap:6px;">
-        <span class="badge badge-${q.quality_label}">Quality: ${esc(q.quality_label)}</span>
-        <span class="badge ${dis.models_agree ? "badge-ok" : "badge-HUMAN_REVIEW"}">${dis.models_agree ? "Agree" : "Disagree"} (JSD ${num(dis.jensen_shannon_divergence, 3)})</span>
-      </div>
-    </div>
-    <div class="q-grid">
-      <div class="q-cell"><div class="q-cell-label">Blur (LapVar)</div><div class="q-cell-val">${num(q.blur_laplacian_var, 1)}</div></div>
-      <div class="q-cell"><div class="q-cell-label">Contrast (Std)</div><div class="q-cell-val">${num(q.contrast_std, 1)}</div></div>
-      <div class="q-cell"><div class="q-cell-label">Noise (&sigma;)</div><div class="q-cell-val">${num(q.noise_sigma, 2)}</div></div>
-      <div class="q-cell"><div class="q-cell-label">Brightness</div><div class="q-cell-val">${num(q.brightness_mean, 1)}</div></div>
-      <div class="q-cell"><div class="q-cell-label">U-Net FG / Peak</div><div class="q-cell-val">${pct(seg.foreground_area_fraction, 1)} / ${num(seg.peak_probability, 2)}</div></div>
-    </div>
-    <div class="card-sub" style="margin-top:8px;">
-      Entropy: <span class="mono">${num(dis.mean_predictive_entropy, 3)}</span> |
-      Margin: <span class="mono">${num(dis.probability_margin, 3)}</span> |
-      Exposure: <span class="mono">${esc(q.exposure_status)}</span> |
-      Seg consistency: <span class="mono">${esc(dec.segmentation_consistency)}</span>
-      ${q.flags.length ? ` | Flags: ${esc(q.flags.join("; "))}` : ""}
-    </div>
-  `;
-
-  // Review & Export Card
-  document.getElementById("reviewAndExportCard").innerHTML = `
-    <div class="card-head" style="margin-bottom:10px;">
-      <div class="card-title">Inspector Sign-Off &amp; Report Export</div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <a class="btn btn-sm" href="/api/inspection/${encodeURIComponent(r.inspection_id)}/report?format=json" download="${esc(r.inspection_id)}.json">JSON</a>
-        <a class="btn btn-sm" href="/api/inspection/${encodeURIComponent(r.inspection_id)}/report?format=markdown" download="${esc(r.inspection_id)}.md">Markdown</a>
-        <a class="btn btn-sm btn-primary" href="/api/inspection/${encodeURIComponent(r.inspection_id)}/report?format=html" target="_blank">Printable Report</a>
-      </div>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-      <select id="wbReviewStatus">
-        ${["pending", "approved", "rejected", "escalated", "auto_screened"].map((s) => `<option value="${s}" ${r.human_review_status === s ? "selected" : ""}>${s}</option>`).join("")}
-      </select>
-      <input type="text" id="wbReviewNotes" placeholder="Inspector notes..." value="${esc(r.reviewer_notes || "")}" style="flex:1; min-width:180px;" />
-      <button class="btn btn-sm btn-primary" id="wbSaveReviewBtn">Save Decision</button>
-    </div>
-  `;
-
-  document.getElementById("wbSaveReviewBtn").addEventListener("click", async () => {
-    const status = document.getElementById("wbReviewStatus").value;
-    const reviewer_notes = document.getElementById("wbReviewNotes").value;
-    const updated = await apiFetch(`/api/inspection/${encodeURIComponent(r.inspection_id)}/review`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, reviewer_notes }),
-    });
-    renderInspectionInWorkbench(updated);
-    await refreshAll();
+    if (validExt) {
+      const img = new Image();
+      img.onload = () => {
+        entry.dimsText = `${img.naturalWidth}x${img.naturalHeight} px`;
+        const el = document.querySelector(`[data-qdims="${id}"]`);
+        if (el) el.textContent = `${entry.dimsText} | ${(file.size / 1024).toFixed(1)} KB`;
+      };
+      img.onerror = () => {
+        entry.dimsText = "Preview unavailable (check image validity)";
+      };
+      img.src = previewUrl;
+    }
   });
-
-  renderRecentTables();
+  render();
 }
 
-// ==================== HISTORY TABLES ====================
-function buildHistoryHtml(items) {
-  if (!items?.length) return `<div class="card-sub">No inspections stored yet.</div>`;
+function removeQueuedFile(id) {
+  const idx = state.queuedFiles.findIndex((f) => f.id === id);
+  if (idx >= 0) {
+    if (state.queuedFiles[idx].previewUrl) URL.revokeObjectURL(state.queuedFiles[idx].previewUrl);
+    state.queuedFiles.splice(idx, 1);
+    render();
+  }
+}
+
+async function runQueuedInspections() {
+  const runnable = state.queuedFiles.filter((f) => f.status === "queued" || f.status === "failed");
+  if (!runnable.length || state.uploading) return;
+
+  state.uploading = true;
+  state.uploadProgress = 5;
+  render();
+
+  let lastOkId = null;
+  let succeeded = 0;
+  let failed = 0;
+
+  for (let i = 0; i < runnable.length; i++) {
+    const item = runnable[i];
+    item.status = "processing";
+    item.error = null;
+    state.uploadProgress = Math.round(((i + 0.3) / runnable.length) * 100);
+    render();
+
+    try {
+      const fd = new FormData();
+      fd.append("file", item.file);
+      const rep = await apiFetch(
+        `/api/inspect?include_gradcam=${state.optGradcam}&include_segmentation=${state.optSegmentation}`,
+        { method: "POST", body: fd }
+      );
+      item.status = "complete";
+      item.inspectionId = rep.inspection_id;
+      lastOkId = rep.inspection_id;
+      succeeded++;
+    } catch (err) {
+      item.status = "failed";
+      item.error = err.message;
+      failed++;
+    }
+    state.uploadProgress = Math.round(((i + 1) / runnable.length) * 100);
+  }
+
+  state.uploading = false;
+  await fetchCoreState();
+  await Promise.all([
+    fetchHistoryFor(state.wbHistory, state.wbFilters),
+    fetchHistoryFor(state.fullHistory, state.histFilters),
+  ]);
+
+  if (succeeded > 0) {
+    ToastNotification(
+      runnable.length === 1
+        ? `Inspection ${lastOkId} complete`
+        : `Completed ${succeeded}/${runnable.length} inspections${failed ? ` (${failed} failed)` : ""}`,
+      failed ? "info" : "success"
+    );
+    if (runnable.length === 1 && lastOkId) {
+      await openInspectionDetail(lastOkId);
+      return;
+    }
+  } else {
+    ToastNotification(`Inspection failed: ${runnable[0]?.error || "Unknown error"}`, "error");
+  }
+  render();
+}
+
+// ==================== PAGE RENDERERS ====================
+function renderWorkbenchPage() {
+  const live = state.analyticsData?.live_database || {};
+  const models = state.modelsStatus?.models || [];
+  const loadedModels = models.filter((m) => m.loaded).length;
+  const lastActivity = live.last_inspection_utc
+    ? live.last_inspection_utc.replace("T", " ").slice(0, 19) + " UTC"
+    : "No inspections yet";
+
+  const runnableCount = state.queuedFiles.filter((f) => f.status === "queued" || f.status === "failed").length;
+
   return `
-    <table>
-      <thead>
-        <tr>
-          <th>Inspection ID</th>
-          <th>File</th>
-          <th>ResNet18</th>
-          <th>EffNetB0</th>
-          <th>Quality</th>
-          <th>QGSE Decision</th>
-          <th>Review</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${items.map((r) => {
-          const sel = state.currentInspection?.inspection_id === r.inspection_id ? "selected-row" : "";
-          return `
-            <tr class="clickable ${sel}" onclick="loadInspectionIntoWorkbench('${esc(r.inspection_id)}')">
-              <td class="mono">${esc(r.inspection_id)}</td>
-              <td>${esc(r.filename)}<div class="card-sub">${esc(r.timestamp_utc.slice(0, 19))}</div></td>
-              <td class="mono">${esc(r.resnet18_class)} (${pct(r.resnet18_confidence, 0)})</td>
-              <td class="mono">${esc(r.efficientnetb0_class)} (${pct(r.efficientnetb0_confidence, 0)})</td>
-              <td><span class="badge badge-${r.quality_label}">${esc(r.quality_label)}</span></td>
-              <td><span class="badge badge-${r.decision_state}">${esc(r.decision_state)}</span></td>
-              <td><span class="badge badge-${r.human_review_status}">${esc(r.human_review_status)}</span></td>
-            </tr>
-          `;
-        }).join("")}
-      </tbody>
-    </table>
+    ${PageHeader({
+      title: "Inspection Workbench",
+      subtitle: "Radiographic weld inspection and model-assisted analysis.",
+      actionsHtml: `
+        ${SystemStatus({ modelsStatus: state.modelsStatus })}
+        <button class="btn btn-sm" id="wbRefreshBtn" type="button">Refresh</button>
+        <button class="btn btn-primary btn-sm" id="wbNewInspectBtn" type="button">New Inspection</button>
+      `,
+    })}
+
+    ${state.backendError ? ErrorState({ title: "Backend Connection Error", message: state.backendError, retryId: "retryBackendBtn" }) : ""}
+
+    <div>
+      <div class="card-desc" style="margin-bottom:6px; font-weight:500;">Live Operational Telemetry</div>
+      ${MetricStrip({
+        items: [
+          { label: "Inspections Performed", value: String(live.total_inspections ?? 0), meta: "SQLite audit records" },
+          { label: "Pending Human Reviews", value: String(live.pending_reviews ?? 0), meta: live.human_review_rate !== null && live.human_review_rate !== undefined ? `Review rate ${pct(live.human_review_rate, 1)}` : "Awaiting data" },
+          { label: "Model Availability", value: `${loadedModels} / 3 Ready`, meta: "ResNet18, EfficientNetB0, U-Net" },
+          { label: "Recent Activity", value: live.last_inspection_utc ? live.last_inspection_utc.slice(11, 19) + " UTC" : "—", meta: lastActivity },
+        ],
+      })}
+    </div>
+
+    <section class="surface-card" id="uploadWorkbenchSection">
+      <div class="card-header" style="margin-bottom:10px;">
+        <div>
+          <h2 class="card-title">Upload &amp; Screening Queue</h2>
+          <p class="card-desc">Accepted formats: PNG, JPG, JPEG, BMP, TIF, TIFF (8-bit or 16-bit grayscale / RGB, min 64&times;64 px)</p>
+        </div>
+        <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+            <input type="checkbox" id="optGradcamChk" ${state.optGradcam ? "checked" : ""} /> Grad-CAM
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+            <input type="checkbox" id="optSegChk" ${state.optSegmentation ? "checked" : ""} /> U-Net Segmentation
+          </label>
+        </div>
+      </div>
+
+      <div class="upload-zone" id="wbDropzone">
+        <div class="upload-title">Drag and drop weld radiographs here, or click to browse files</div>
+        <div class="upload-sub">Single image or multi-file batch supported. Original pixel arrays are preserved untouched.</div>
+        <input type="file" id="wbFileInput" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" multiple style="display:none;" />
+      </div>
+
+      ${state.queuedFiles.length ? `
+        <div class="preview-grid">
+          ${state.queuedFiles.map((q) => `
+            <div class="preview-item">
+              ${q.previewUrl ? `<img class="preview-thumb" src="${q.previewUrl}" alt="${esc(q.name)}" />` : `<div class="preview-thumb"></div>`}
+              <div class="preview-meta">
+                <div class="preview-name" title="${esc(q.name)}">${esc(q.name)}</div>
+                <div class="preview-dims" data-qdims="${q.id}">${esc(q.dimsText)} | ${(q.size / 1024).toFixed(1)} KB</div>
+                <div style="margin-top:3px; display:flex; align-items:center; gap:6px;">
+                  <span class="tag ${q.status === "complete" ? "tag-ok" : q.status === "failed" || q.status === "invalid" ? "tag-HUMAN_REVIEW" : q.status === "processing" ? "tag-info" : "tag-neutral"}">${esc(q.status)}</span>
+                  ${q.inspectionId ? `<button class="btn btn-sm" data-open-id="${esc(q.inspectionId)}" style="padding:2px 7px; font-size:11px;">Open</button>` : ""}
+                </div>
+                ${q.error ? `<div style="font-size:11px; color:var(--danger); margin-top:2px;">${esc(q.error)}</div>` : ""}
+              </div>
+              <button class="btn btn-sm" data-remove-q="${q.id}" type="button" ${state.uploading ? "disabled" : ""}>Remove</button>
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
+
+      ${state.uploading ? `
+        <div class="progress-track"><div class="progress-fill" style="width:${state.uploadProgress}%"></div></div>
+        <div class="card-desc mono" style="margin-top:6px;">Executing sequential 3-model inspection... ${state.uploadProgress}%</div>
+      ` : ""}
+
+      <div class="upload-toolbar">
+        <div class="card-desc">
+          ${runnableCount > 0 ? `${runnableCount} valid image(s) ready for screening.` : "Supply at least one valid radiograph to enable inspection."}
+        </div>
+        <div style="display:flex; gap:8px;">
+          ${state.queuedFiles.length ? `<button class="btn btn-sm" id="clearQueueBtn" type="button" ${state.uploading ? "disabled" : ""}>Clear Queue</button>` : ""}
+          <button class="btn btn-primary" id="runInspectBtn" type="button" ${runnableCount === 0 || state.uploading ? "disabled" : ""}>
+            ${state.uploading ? "Running..." : "Run Inspection"}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Recent Inspection Records</h2>
+          <p class="card-desc">Click any row to open the Detailed Radiographic Inspection Workstation</p>
+        </div>
+        <div class="filter-bar">
+          <input type="text" id="wbSearchInput" placeholder="Search ID or filename..." value="${esc(state.wbFilters.search)}" />
+          <select id="wbDecisionFilter">
+            <option value="">All QGSE Decisions</option>
+            <option value="PREDICTION" ${state.wbFilters.decision_state === "PREDICTION" ? "selected" : ""}>PREDICTION</option>
+            <option value="POTENTIAL_DEFECT" ${state.wbFilters.decision_state === "POTENTIAL_DEFECT" ? "selected" : ""}>POTENTIAL_DEFECT</option>
+            <option value="HUMAN_REVIEW" ${state.wbFilters.decision_state === "HUMAN_REVIEW" ? "selected" : ""}>HUMAN_REVIEW</option>
+          </select>
+          <select id="wbReviewFilter">
+            <option value="">All Review Status</option>
+            <option value="pending" ${state.wbFilters.review_status === "pending" ? "selected" : ""}>pending</option>
+            <option value="approved" ${state.wbFilters.review_status === "approved" ? "selected" : ""}>approved</option>
+            <option value="escalated" ${state.wbFilters.review_status === "escalated" ? "selected" : ""}>escalated</option>
+            <option value="rejected" ${state.wbFilters.review_status === "rejected" ? "selected" : ""}>rejected</option>
+            <option value="auto_screened" ${state.wbFilters.review_status === "auto_screened" ? "selected" : ""}>auto_screened</option>
+          </select>
+          <button class="btn btn-sm" id="wbFilterApplyBtn" type="button">Filter</button>
+        </div>
+      </div>
+
+      ${InspectionTable({
+        items: state.wbHistory.items,
+        compact: state.settings.compactTables,
+        sortBy: state.wbFilters.sort_by,
+        sortDir: state.wbFilters.sort_dir,
+      })}
+
+      <div class="pagination-bar">
+        <span>Showing ${state.wbHistory.items.length} of ${state.wbHistory.total} record(s)</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" id="wbPrevPage" ${state.wbHistory.offset === 0 ? "disabled" : ""}>Previous</button>
+          <button class="btn btn-sm" id="wbNextPage" ${state.wbHistory.offset + state.wbHistory.limit >= state.wbHistory.total ? "disabled" : ""}>Next</button>
+        </div>
+      </div>
+    </section>
   `;
 }
 
-function renderRecentTables() {
-  const items = state.historyData?.items?.slice(0, 6) || [];
-  const html = buildHistoryHtml(items);
-  document.getElementById("quickRecentTable").innerHTML = html;
-  document.getElementById("workbenchRecentTable").innerHTML = html;
-}
-
-async function loadHistory() {
-  const params = new URLSearchParams({ limit: "100" });
-  const dec = document.getElementById("filterDecision").value;
-  const qual = document.getElementById("filterQuality").value;
-  const rev = document.getElementById("filterReview").value;
-  if (dec) params.set("decision_state", dec);
-  if (qual) params.set("quality_label", qual);
-  if (rev) params.set("review_status", rev);
-  const data = await apiFetch(`/api/inspection/history?${params.toString()}`);
-  state.historyData = data;
-  renderHistoryTable(data);
-}
-
-function renderHistoryTable(data) {
-  document.getElementById("historyTableBox").innerHTML = buildHistoryHtml(data?.items || []);
-}
-
-document.getElementById("applyFilterBtn").addEventListener("click", loadHistory);
-
-// ==================== CHARTS & RESEARCH ANALYTICS ====================
-function drawConfusionMatrix(canvasId, matrix, labels, title) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || !matrix) return;
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width = canvas.clientWidth * 2;
-  const H = canvas.height = 520;
-  ctx.fillStyle = "#080d14";
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#edf2f7";
-  ctx.font = "bold 23px Inter, sans-serif";
-  ctx.fillText(title, 22, 34);
-
-  const padL = 175, padT = 62, padR = 24, padB = 72;
-  const cw = (W - padL - padR) / 4;
-  const ch = (H - padT - padB) / 4;
-  const maxVal = Math.max(1, ...matrix.flat());
-
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
-      const v = matrix[r][c];
-      const rowSum = matrix[r].reduce((a, b) => a + b, 0) || 1;
-      const intensity = v / maxVal;
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.09 + 0.78 * intensity})`;
-      ctx.fillRect(padL + c * cw + 2, padT + r * ch + 2, cw - 4, ch - 4);
-      ctx.fillStyle = intensity > 0.55 ? "#06101a" : "#edf2f7";
-      ctx.font = "bold 22px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(`${v}`, padL + c * cw + cw / 2, padT + r * ch + ch / 2 - 2);
-      ctx.font = "16px monospace";
-      ctx.fillText(`${((v / rowSum) * 100).toFixed(0)}%`, padL + c * cw + cw / 2, padT + r * ch + ch / 2 + 22);
-    }
+function renderDetailPage() {
+  const r = state.activeInspection;
+  if (!r) {
+    return `
+      ${PageHeader({
+        title: "Detailed Inspection Result",
+        subtitle: "No inspection selected.",
+        actionsHtml: `<button class="btn btn-sm" id="backFromDetailBtn">Back to Workbench</button>`,
+      })}
+      ${EmptyState({
+        title: "No Inspection Loaded",
+        message: "Select an inspection record from the Inspection Workbench or Inspection History.",
+        actionHtml: `<button class="btn btn-primary btn-sm" id="backFromDetailBtn2">Go to Inspection Workbench</button>`,
+      })}
+    `;
   }
-  ctx.fillStyle = "#9fb2c9";
-  ctx.font = "17px monospace";
-  ctx.textAlign = "right";
-  for (let r = 0; r < 4; r++) ctx.fillText(labels[r], padL - 10, padT + r * ch + ch / 2 + 6);
-  ctx.textAlign = "center";
-  for (let c = 0; c < 4; c++) ctx.fillText(labels[c].replace("lack_of_penetration", "lack_pen"), padL + c * cw + cw / 2, H - 34);
-}
 
-function drawLineChart(canvasId, seriesList, xLabel, title, yMin = 0, yMax = 1, xTicks = null) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || !seriesList?.length) return;
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width = canvas.clientWidth * 2;
-  const H = canvas.height = 520;
-  ctx.fillStyle = "#080d14";
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#edf2f7";
-  ctx.font = "bold 22px Inter, sans-serif";
-  ctx.fillText(title, 22, 34);
+  const art = r.artifacts || {};
+  const meta = r.image_metadata;
+  const rn = r.models.resnet18;
+  const eff = r.models.efficientnetb0;
+  const seg = r.segmentation || {};
+  const qgse = r.qgse_decision;
+  const v = state.viewer;
 
-  const padL = 82, padR = 30, padT = 68, padB = 72;
-  const pw = W - padL - padR;
-  const ph = H - padT - padB;
-  const allX = seriesList.flatMap((s) => s.points.map((p) => p[0]));
-  const xMin = Math.min(...allX);
-  const xMax = Math.max(...allX);
-  const sx = (x) => padL + ((x - xMin) / Math.max(1e-9, xMax - xMin)) * pw;
-  const sy = (y) => padT + ph - ((y - yMin) / Math.max(1e-9, yMax - yMin)) * ph;
+  const vizOptions = [
+    { key: "original", label: "Original X-ray", available: Boolean(art.original) },
+    { key: "resnet_gradcam", label: "ResNet18 Grad-CAM", available: Boolean(art.gradcam_resnet18_overlay) },
+    { key: "effnet_gradcam", label: "EfficientNetB0 Explanation", available: Boolean(art.gradcam_effnet_overlay) },
+    { key: "unet_seg", label: "U-Net Segmentation", available: Boolean(art.unet_mask || art.unet_prob_map) },
+    { key: "overlay", label: "Overlay", available: Boolean(art.unet_overlay) },
+  ].filter((o) => o.available);
 
-  ctx.strokeStyle = "#1e2d40";
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i <= 5; i++) {
-    const yv = yMin + (i / 5) * (yMax - yMin);
-    const py = sy(yv);
-    ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(W - padR, py); ctx.stroke();
-    ctx.fillStyle = "#8aa0b8";
-    ctx.font = "16px monospace";
-    ctx.textAlign = "right";
-    ctx.fillText(yv.toFixed(2), padL - 10, py + 5);
+  if (!vizOptions.some((o) => o.key === v.mode)) {
+    v.mode = vizOptions[0]?.key || "original";
   }
-  ctx.strokeStyle = "#3c526e";
-  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + ph); ctx.lineTo(W - padR, padT + ph); ctx.stroke();
 
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#8aa0b8";
-  ctx.font = "15px monospace";
-  if (xTicks) {
-    xTicks.forEach(([val, lbl]) => ctx.fillText(lbl, sx(val), padT + ph + 26));
-  } else {
-    for (let i = 0; i <= 5; i++) {
-      const xv = xMin + (i / 5) * (xMax - xMin);
-      ctx.fillText(xv.toFixed(2), sx(xv), padT + ph + 26);
-    }
-  }
-  ctx.fillStyle = "#9fb2c9";
-  ctx.font = "16px Inter, sans-serif";
-  ctx.fillText(xLabel, padL + pw / 2, H - 14);
+  const getOverlayUrl = (mode) => {
+    if (mode === "resnet_gradcam") return art.gradcam_resnet18_overlay;
+    if (mode === "effnet_gradcam") return art.gradcam_effnet_overlay;
+    if (mode === "unet_seg") return art.unet_prob_map || art.unet_mask;
+    if (mode === "overlay") return art.unet_overlay;
+    return null;
+  };
 
-  seriesList.forEach((s) => {
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.dashed ? 2 : 3.5;
-    ctx.setLineDash(s.dashed ? [8, 6] : []);
-    ctx.beginPath();
-    s.points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(sx(x), sy(y)) : ctx.lineTo(sx(x), sy(y))));
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (!s.dashed) {
-      ctx.fillStyle = s.color;
-      s.points.forEach(([x, y]) => {
-        ctx.beginPath(); ctx.arc(sx(x), sy(y), 5, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-  });
+  const activeOverlayUrl = v.showOriginalHold ? null : getOverlayUrl(v.mode);
+  const activeModeLabel = v.showOriginalHold
+    ? "Original X-ray (Toggle Active)"
+    : vizOptions.find((o) => o.key === v.mode)?.label || "Original X-ray";
+  const transformCss = `translate(${v.panX}px, ${v.panY}px) scale(${v.zoom})`;
+  const filterCss = `contrast(${v.contrastPct}%)`;
 
-  let lx = padL;
-  seriesList.forEach((s) => {
-    ctx.fillStyle = s.color;
-    ctx.fillRect(lx, 44, 16, 10);
-    ctx.fillStyle = "#dce6f2";
-    ctx.font = "15px Inter, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(s.label, lx + 22, 54);
-    lx += ctx.measureText(s.label).width + 46;
-  });
-}
+  return `
+    ${PageHeader({
+      title: `Inspection ${r.inspection_id}`,
+      subtitle: `${meta.filename} | ${meta.width}x${meta.height} px (${meta.original_mode}) | Pipeline ${r.total_pipeline_ms} ms`,
+      actionsHtml: `
+        <button class="btn btn-sm" id="backFromDetailBtn" type="button">Back to ${state.previousRoute === "history" ? "History" : "Workbench"}</button>
+        <button class="btn btn-primary btn-sm" id="detailNewInspectBtn" type="button">New Inspection</button>
+      `,
+    })}
 
-function renderAnalytics() {
-  const c = state.compareData;
-  const a = state.analyticsData;
-  const elM = document.getElementById("analyticsSubModels");
-  const elC = document.getElementById("analyticsSubCalibration");
-  const elQ = document.getElementById("analyticsSubQgse");
+    <div class="detail-layout">
+      <!-- LEFT: GRAPHITE RADIOGRAPHIC WORKSTATION VIEWER -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="viewer-shell">
+          <div class="viewer-tools-row">
+            <div class="segmented-control" role="tablist">
+              ${vizOptions.map((o) => `
+                <button class="seg-btn ${v.mode === o.key && !v.showOriginalHold ? "active" : ""}" data-viz-mode="${o.key}" type="button">${esc(o.label)}</button>
+              `).join("")}
+            </div>
+            <button class="viewer-btn ${v.compareSync ? "active" : ""}" id="toggleCompareSyncBtn" type="button">
+              ${v.compareSync ? "Synced Compare: ON" : "Synced Compare: OFF"}
+            </button>
+          </div>
 
-  elM.style.display = state.analyticsSub === "models" ? "flex" : "none";
-  elM.style.flexDirection = "column"; elM.style.gap = "16px";
-  elC.style.display = state.analyticsSub === "calibration" ? "flex" : "none";
-  elC.style.flexDirection = "column"; elC.style.gap = "16px";
-  elQ.style.display = state.analyticsSub === "qgse" ? "flex" : "none";
-  elQ.style.flexDirection = "column"; elQ.style.gap = "16px";
+          <div class="viewer-tools-row">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="viewer-btn" id="zoomInBtn" type="button">Zoom +</button>
+              <button class="viewer-btn" id="zoomOutBtn" type="button">Zoom -</button>
+              <button class="viewer-btn" id="fitViewBtn" type="button">Fit</button>
+              <button class="viewer-btn" id="resetViewBtn" type="button">Reset</button>
+              <button class="viewer-btn ${v.showOriginalHold ? "active" : ""}" id="toggleOriginalBtn" type="button">Original Toggle</button>
+            </div>
+            <span class="mono" style="font-size:11.5px; color:#C9CCC4;" id="zoomReadout">${Math.round(v.zoom * 100)}%</span>
+          </div>
 
-  if (state.analyticsSub === "models" && c?.baseline_comparison) {
-    const b = c.baseline_comparison;
-    const u = b.unet_e4_analysis;
-    elM.innerHTML = `
-      <div class="card">
-        <div class="card-head">
-          <div><div class="card-title">E1–E3 Official Test Evaluation (N=${b.n_test})</div><div class="card-sub">${esc(c.test_population_limitation)}</div></div>
+          <div class="viewer-canvas-grid ${v.compareSync ? "compare-mode" : ""}">
+            ${v.compareSync ? `
+              <div class="viewer-pane" data-pan-pane="left">
+                <span class="viewer-pane-label">Original X-ray (Synced)</span>
+                <div class="viewer-transform-layer" style="transform:${transformCss};">
+                  <img src="${esc(art.original)}" alt="Original X-ray" style="filter:${filterCss};" />
+                </div>
+              </div>
+            ` : ""}
+
+            <div class="viewer-pane" data-pan-pane="main">
+              <span class="viewer-pane-label">${esc(activeModeLabel)}</span>
+              <div class="viewer-transform-layer" style="transform:${transformCss};">
+                <img src="${esc(art.original)}" alt="Original Radiograph" style="filter:${filterCss};" />
+                ${activeOverlayUrl ? `<img id="activeOverlayLayer" src="${esc(activeOverlayUrl)}" alt="${esc(activeModeLabel)}" style="opacity:${v.overlayOpacity / 100}; filter:${filterCss};" />` : ""}
+              </div>
+            </div>
+          </div>
+
+          <div class="viewer-sliders">
+            <div class="slider-group">
+              <span>Overlay Opacity</span>
+              <input type="range" id="overlayOpacitySlider" min="0" max="100" value="${v.overlayOpacity}" ${activeOverlayUrl ? "" : "disabled"} />
+              <span class="mono" id="overlayOpacityVal">${v.overlayOpacity}%</span>
+            </div>
+            <div class="slider-group">
+              <span>Display Contrast</span>
+              <input type="range" id="contrastSlider" min="60" max="200" value="${v.contrastPct}" />
+              <span class="mono" id="contrastVal">${v.contrastPct}%</span>
+            </div>
+          </div>
+
+          <div style="font-size:11.5px; color:#999D97;">
+            Drag image to pan, scroll wheel to zoom. Grad-CAM explains classifier attention; U-Net masks reflect weakly supervised Grad-CAM pseudo-labels, not expert pixel boundaries.
+          </div>
         </div>
-        <table>
-          <thead><tr><th>Model / Policy</th><th>Accuracy</th><th>Balanced Acc</th><th>Macro Precision</th><th>Macro Recall</th><th>Macro F1</th></tr></thead>
-          <tbody>
-            <tr><td><strong>E1: ResNet18</strong></td><td class="mono">${pct(b.resnet18.accuracy, 2)}</td><td class="mono">${pct(b.resnet18.balanced_accuracy, 2)}</td><td class="mono">${pct(b.resnet18.macro_precision, 2)}</td><td class="mono">${pct(b.resnet18.macro_recall, 2)}</td><td class="mono">${pct(b.resnet18.macro_f1, 2)}</td></tr>
-            <tr><td><strong>E2: EfficientNetB0</strong></td><td class="mono">${pct(b.efficientnetb0.accuracy, 2)}</td><td class="mono">${pct(b.efficientnetb0.balanced_accuracy, 2)}</td><td class="mono">${pct(b.efficientnetb0.macro_precision, 2)}</td><td class="mono">${pct(b.efficientnetb0.macro_recall, 2)}</td><td class="mono">${pct(b.efficientnetb0.macro_f1, 2)}</td></tr>
-            <tr><td><strong>E3: Calibrated Dual Mean</strong></td><td class="mono">${pct(b.dual_consensus.accuracy, 2)}</td><td class="mono">${pct(b.dual_consensus.balanced_accuracy, 2)}</td><td class="mono">${pct(b.dual_consensus.macro_precision, 2)}</td><td class="mono">${pct(b.dual_consensus.macro_recall, 2)}</td><td class="mono">${pct(b.dual_consensus.macro_f1, 2)}</td></tr>
-          </tbody>
-        </table>
+
+        ${AuditTimeline({ inspection: r })}
       </div>
-      <div class="grid-2">
-        <div class="card"><canvas id="cmRn" class="chart-canvas"></canvas></div>
-        <div class="card"><canvas id="cmEff" class="chart-canvas"></canvas></div>
+
+      <!-- RIGHT: QGSE DECISION, INDEPENDENT MODELS, QUALITY, REVIEW -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        ${QGSEDecisionPanel({ qgse, reviewStatus: r.human_review_status })}
+
+        <div class="grid-2" style="gap:12px;">
+          ${ModelPredictionPanel({
+            title: "ResNet18",
+            subtitle: "PyTorch",
+            modelOutput: rn,
+            barVariant: "primary",
+            temperature: r.calibration.resnet18_temperature,
+          })}
+          ${ModelPredictionPanel({
+            title: "EfficientNetB0",
+            subtitle: "TensorFlow/Keras",
+            modelOutput: eff,
+            barVariant: "secondary",
+            temperature: r.calibration.efficientnetb0_temperature,
+          })}
+        </div>
+
+        ${QualityAssessmentPanel({ quality: r.quality })}
+        ${ModelDisagreementPanel({ disagreement: r.disagreement, segmentation: seg, qgse })}
+        ${ReviewPanel({ inspection: r })}
       </div>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-head"><div class="card-title">E3 Per-Source-Radiograph Breakdown (6 Test Radiographs)</div></div>
+    </div>
+  `;
+}
+
+function renderHistoryPage() {
+  const f = state.histFilters;
+  return `
+    ${PageHeader({
+      title: "Inspection History",
+      subtitle: "Searchable SQLite audit trail preserving predictions, quality metrics, and reviewer sign-offs.",
+      actionsHtml: `<button class="btn btn-sm" id="histRefreshBtn" type="button">Refresh</button>`,
+    })}
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div class="filter-bar">
+          <input type="text" id="histSearch" placeholder="Search ID or filename..." value="${esc(f.search)}" />
+          <select id="histDefect">
+            <option value="">All Predicted Classes</option>
+            ${CANONICAL_CLASSES.map((c) => `<option value="${c}" ${f.predicted_defect === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+          <select id="histDecision">
+            <option value="">All QGSE Decisions</option>
+            <option value="PREDICTION" ${f.decision_state === "PREDICTION" ? "selected" : ""}>PREDICTION</option>
+            <option value="POTENTIAL_DEFECT" ${f.decision_state === "POTENTIAL_DEFECT" ? "selected" : ""}>POTENTIAL_DEFECT</option>
+            <option value="HUMAN_REVIEW" ${f.decision_state === "HUMAN_REVIEW" ? "selected" : ""}>HUMAN_REVIEW</option>
+          </select>
+          <select id="histReview">
+            <option value="">All Review Status</option>
+            <option value="pending" ${f.review_status === "pending" ? "selected" : ""}>pending</option>
+            <option value="approved" ${f.review_status === "approved" ? "selected" : ""}>approved</option>
+            <option value="escalated" ${f.review_status === "escalated" ? "selected" : ""}>escalated</option>
+            <option value="rejected" ${f.review_status === "rejected" ? "selected" : ""}>rejected</option>
+            <option value="auto_screened" ${f.review_status === "auto_screened" ? "selected" : ""}>auto_screened</option>
+          </select>
+          <input type="date" id="histDateFrom" value="${esc(f.date_from)}" title="From date" />
+          <input type="date" id="histDateTo" value="${esc(f.date_to)}" title="To date" />
+          <button class="btn btn-primary btn-sm" id="histApplyBtn" type="button">Apply</button>
+          <button class="btn btn-sm" id="histResetBtn" type="button">Reset</button>
+        </div>
+      </div>
+
+      ${InspectionTable({
+        items: state.fullHistory.items,
+        compact: state.settings.compactTables,
+        sortBy: f.sort_by,
+        sortDir: f.sort_dir,
+      })}
+
+      <div class="pagination-bar">
+        <span>Total matching records: ${state.fullHistory.total}</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" id="histPrevBtn" ${state.fullHistory.offset === 0 ? "disabled" : ""}>Previous</button>
+          <button class="btn btn-sm" id="histNextBtn" ${state.fullHistory.offset + state.fullHistory.limit >= state.fullHistory.total ? "disabled" : ""}>Next</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderModelPerformancePage() {
+  const cmp = state.compareData;
+  const live = state.analyticsData?.live_database || {};
+  const models = state.modelsStatus?.models || [];
+  const base = cmp?.baseline_comparison;
+  const valBase = cmp?.validation_baseline;
+  const cal = cmp?.calibration_summary;
+  const rocs = cmp?.roc_curves_test;
+
+  if (!base) {
+    return `
+      ${PageHeader({ title: "Model Performance", subtitle: "Baseline classification, calibration, and hardware latency metrics." })}
+      ${EmptyState({ title: "Baseline Evaluation Not Executed", message: "Run experiments/run_experiments.py to generate baseline_comparison.json." })}
+    `;
+  }
+
+  return `
+    ${PageHeader({
+      title: "Model Performance",
+      subtitle: "Separated Validation, Held-Out Test (6 source radiographs), and Live Operational metrics.",
+    })}
+
+    <div class="notice-bar">
+      <strong>Evaluation Scope Notice:</strong> ${esc(cmp.test_population_limitation)}
+    </div>
+
+    <div class="tabs-inline">
+      <button class="tab-link ${state.performanceTab === "test" ? "active" : ""}" data-perf-tab="test" type="button">Held-Out Test Split (N=${base.n_test})</button>
+      <button class="tab-link ${state.performanceTab === "validation" ? "active" : ""}" data-perf-tab="validation" type="button">Validation Split (N=${base.n_val})</button>
+      <button class="tab-link ${state.performanceTab === "live" ? "active" : ""}" data-perf-tab="live" type="button">Live Operational Telemetry</button>
+    </div>
+
+    ${state.performanceTab === "test" ? `
+      <section class="surface-card">
+        <div class="card-header">
+          <div><h2 class="card-title">Held-Out Test Classification &amp; Calibration Summary</h2><p class="card-desc">Evaluated strictly on untouched RIAWELC-RS test split (N=${base.n_test})</p></div>
+        </div>
+        <div class="table-wrap">
           <table>
-            <thead><tr><th>Source ID</th><th>Patches</th><th>ResNet18</th><th>EffNetB0</th><th>Consensus</th></tr></thead>
+            <thead><tr><th>Model (Test Split)</th><th>Accuracy</th><th>Balanced Acc</th><th>Macro F1</th><th>Macro Recall</th><th>Calibrated ECE</th><th>Calibrated NLL</th></tr></thead>
             <tbody>
-              ${b.per_source_radiograph.map((r) => `
-                <tr><td class="mono">${esc(r.source_radiograph)}</td><td class="mono">${r.n_patches}</td><td class="mono">${pct(r.resnet18_accuracy, 1)}</td><td class="mono">${pct(r.efficientnetb0_accuracy, 1)}</td><td class="mono">${pct(r.consensus_accuracy, 1)}</td></tr>
+              <tr>
+                <td><strong>ResNet18 (PyTorch)</strong></td>
+                <td class="mono">${pct(base.resnet18.accuracy, 2)}</td>
+                <td class="mono">${pct(base.resnet18.balanced_accuracy, 2)}</td>
+                <td class="mono">${fmtNum(base.resnet18.macro_f1, 4)}</td>
+                <td class="mono">${pct(base.resnet18.macro_recall, 2)}</td>
+                <td class="mono">${cal ? fmtNum(cal.resnet18_test_calibrated.ece, 4) : "—"}</td>
+                <td class="mono">${cal ? fmtNum(cal.resnet18_test_calibrated.nll, 4) : "—"}</td>
+              </tr>
+              <tr>
+                <td><strong>EfficientNetB0 (TF/Keras)</strong></td>
+                <td class="mono">${pct(base.efficientnetb0.accuracy, 2)}</td>
+                <td class="mono">${pct(base.efficientnetb0.balanced_accuracy, 2)}</td>
+                <td class="mono">${fmtNum(base.efficientnetb0.macro_f1, 4)}</td>
+                <td class="mono">${pct(base.efficientnetb0.macro_recall, 2)}</td>
+                <td class="mono">${cal ? fmtNum(cal.efficientnetb0_test_calibrated.ece, 4) : "—"}</td>
+                <td class="mono">${cal ? fmtNum(cal.efficientnetb0_test_calibrated.nll, 4) : "—"}</td>
+              </tr>
+              <tr>
+                <td><strong>Dual-Model Calibrated Mean</strong></td>
+                <td class="mono">${pct(base.dual_consensus.accuracy, 2)}</td>
+                <td class="mono">${pct(base.dual_consensus.balanced_accuracy, 2)}</td>
+                <td class="mono">${fmtNum(base.dual_consensus.macro_f1, 4)}</td>
+                <td class="mono">${pct(base.dual_consensus.macro_recall, 2)}</td>
+                <td class="mono">—</td>
+                <td class="mono">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <div class="surface-card"><div class="chart-wrap"><canvas id="perfCmResnet" class="chart-canvas"></canvas></div></div>
+        <div class="surface-card"><div class="chart-wrap"><canvas id="perfCmEffnet" class="chart-canvas"></canvas></div></div>
+      </div>
+
+      ${rocs ? `
+        <div class="grid-2">
+          <div class="surface-card"><div class="chart-wrap"><canvas id="perfRocResnet" class="chart-canvas"></canvas></div></div>
+          <div class="surface-card"><div class="chart-wrap"><canvas id="perfRocEffnet" class="chart-canvas"></canvas></div></div>
+        </div>
+      ` : ""}
+
+      <section class="surface-card">
+        <div class="card-header"><h2 class="card-title">Per-Class Test Recall &amp; F1 Score</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Class</th><th>Support</th><th>ResNet18 Recall / F1</th><th>EfficientNetB0 Recall / F1</th><th>Dual Mean Recall / F1</th></tr></thead>
+            <tbody>
+              ${CANONICAL_CLASSES.map((c) => `
+                <tr>
+                  <td class="mono">${esc(c)}</td>
+                  <td class="mono">${base.resnet18.per_class[c].support}</td>
+                  <td class="mono">${pct(base.resnet18.per_class[c].recall, 1)} / ${fmtNum(base.resnet18.per_class[c].f1, 4)}</td>
+                  <td class="mono">${pct(base.efficientnetb0.per_class[c].recall, 1)} / ${fmtNum(base.efficientnetb0.per_class[c].f1, 4)}</td>
+                  <td class="mono">${pct(base.dual_consensus.per_class[c].recall, 1)} / ${fmtNum(base.dual_consensus.per_class[c].f1, 4)}</td>
+                </tr>
               `).join("")}
             </tbody>
           </table>
         </div>
-        <div class="card">
-          <div class="card-head"><div><div class="card-title">E4 U-Net Weakly Supervised Behavior</div><div class="card-sub">No expert pixel masks exist; peak AUROC vs no_defect = <strong class="mono">${num(u.defect_vs_nodefect_peak_auroc, 4)}</strong></div></div></div>
+      </section>
+    ` : ""}
+
+    ${state.performanceTab === "validation" ? `
+      <section class="surface-card">
+        <div class="card-header"><div><h2 class="card-title">Validation Split Performance (N=${base.n_val})</h2><p class="card-desc">Used exclusively for checkpoint selection, temperature scaling, and threshold tuning</p></div></div>
+        ${valBase ? `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Model (Validation Split)</th><th>Accuracy</th><th>Balanced Acc</th><th>Macro F1</th><th>Calibrated ECE</th><th>Calibrated NLL</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>ResNet18</strong></td>
+                  <td class="mono">${pct(valBase.resnet18.accuracy, 2)}</td>
+                  <td class="mono">${pct(valBase.resnet18.balanced_accuracy, 2)}</td>
+                  <td class="mono">${fmtNum(valBase.resnet18.macro_f1, 4)}</td>
+                  <td class="mono">${cal ? fmtNum(cal.resnet18_val_calibrated.ece, 4) : "—"}</td>
+                  <td class="mono">${cal ? fmtNum(cal.resnet18_val_calibrated.nll, 4) : "—"}</td>
+                </tr>
+                <tr>
+                  <td><strong>EfficientNetB0</strong></td>
+                  <td class="mono">${pct(valBase.efficientnetb0.accuracy, 2)}</td>
+                  <td class="mono">${pct(valBase.efficientnetb0.balanced_accuracy, 2)}</td>
+                  <td class="mono">${fmtNum(valBase.efficientnetb0.macro_f1, 4)}</td>
+                  <td class="mono">${cal ? fmtNum(cal.efficientnetb0_val_calibrated.ece, 4) : "—"}</td>
+                  <td class="mono">${cal ? fmtNum(cal.efficientnetb0_val_calibrated.nll, 4) : "—"}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ` : EmptyState({ title: "Validation Summary Unavailable", message: "Validation cache was not found on disk." })}
+      </section>
+    ` : ""}
+
+    ${state.performanceTab === "live" ? `
+      <section class="surface-card">
+        <div class="card-header"><div><h2 class="card-title">Live Model Sizes &amp; Operational Latency</h2><p class="card-desc">Measured directly from deployed model files and live SQLite inspection records (N=${live.total_inspections ?? 0})</p></div></div>
+        <div class="table-wrap">
           <table>
-            <thead><tr><th>True Class</th><th>Mean FG Area (&ge;0.5)</th><th>Mean Peak Prob</th><th>Mean P95 Prob</th></tr></thead>
+            <thead><tr><th>Model</th><th>Framework</th><th>Device</th><th>Checkpoint Size</th><th>Mean Live Latency</th><th>Status</th></tr></thead>
             <tbody>
-              ${CLASSES.map((cls) => `<tr><td class="mono">${esc(cls)}</td><td class="mono">${pct(u.per_class[cls].mean_fg_area, 2)}</td><td class="mono">${num(u.per_class[cls].mean_peak_prob, 3)}</td><td class="mono">${num(u.per_class[cls].mean_p95_prob, 3)}</td></tr>`).join("")}
+              ${models.map((m) => {
+                const lat = m.model_name === "ResNet18" ? live.avg_resnet18_ms : m.model_name === "EfficientNetB0" ? live.avg_efficientnetb0_ms : null;
+                return `
+                  <tr>
+                    <td><strong>${esc(m.model_name)}</strong></td>
+                    <td>${esc(m.framework)}</td>
+                    <td class="mono">${esc(m.device)}</td>
+                    <td class="mono">${m.file_size_mb ? `${m.file_size_mb} MB` : "—"}</td>
+                    <td class="mono">${lat !== null && lat !== undefined ? `${lat} ms` : "Run live inspection"}</td>
+                    <td><span class="tag ${m.loaded ? "tag-ok" : "tag-HUMAN_REVIEW"}">${m.loaded ? "LOADED" : "ERROR"}</span></td>
+                  </tr>
+                `;
+              }).join("")}
             </tbody>
           </table>
         </div>
+      </section>
+    ` : ""}
+  `;
+}
+
+function renderResearchAnalyticsPage() {
+  const a = state.analyticsData;
+  const qdist = a?.quality_distribution;
+  const qhist = a?.test_quality_histograms;
+  const disDist = a?.disagreement_distributions;
+  const base = a?.baseline;
+  const cal = a?.calibration;
+  const sel = a?.selective_prediction;
+  const rob = a?.robustness;
+
+  return `
+    ${PageHeader({
+      title: "Research Analytics",
+      subtitle: "Quality-Gated Selective Ensemble (QGSE) evidence: image quality, disagreement, calibration, selective risk-coverage, and robustness.",
+    })}
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">1. Image-Quality Analysis (Non-Neural Vector Q)</h2><p class="card-desc">Distributions across RIAWELC-RS test split (N=2,729) and validation-derived tier counts</p></div>
       </div>
-    `;
-    drawConfusionMatrix("cmRn", b.resnet18.confusion_matrix, CLASSES, "E1: ResNet18 Test Confusion Matrix");
-    drawConfusionMatrix("cmEff", b.efficientnetb0.confusion_matrix, CLASSES, "E2: EfficientNetB0 Test Confusion Matrix");
+      ${qhist ? `
+        <div class="grid-3">
+          <div class="chart-wrap"><canvas id="qBlurChart" class="chart-canvas"></canvas></div>
+          <div class="chart-wrap"><canvas id="qContrastChart" class="chart-canvas"></canvas></div>
+          <div class="chart-wrap"><canvas id="qNoiseChart" class="chart-canvas"></canvas></div>
+        </div>
+      ` : EmptyState({ title: "Quality Histograms Unavailable", message: "Test cache not found." })}
+      ${qdist ? `
+        <div style="margin-top:12px;" class="card-desc mono">
+          Test Quality Tiers: Good=${qdist.clean_test_tier_counts.Good}, Acceptable=${qdist.clean_test_tier_counts.Acceptable}, Uncertain=${qdist.clean_test_tier_counts.Uncertain}, Poor=${qdist.clean_test_tier_counts.Poor}
+        </div>
+      ` : ""}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">2. Dual-Model Disagreement Analysis</h2><p class="card-desc">Agreement percentage, Jensen-Shannon divergence (JSD), and disagreement by class</p></div>
+      </div>
+      ${base && disDist ? `
+        <div class="grid-2">
+          <div class="chart-wrap"><canvas id="jsdHistChart" class="chart-canvas"></canvas></div>
+          <div class="chart-wrap"><canvas id="disByClassChart" class="chart-canvas"></canvas></div>
+        </div>
+        <div style="margin-top:12px;" class="card-desc mono">
+          Test Agreement Rate: ${pct(base.agreement_analysis.agreement_rate, 2)} | Error when agreeing: ${pct(base.agreement_analysis.agree_error_rate, 2)} | Error when disagreeing: ${pct(base.agreement_analysis.disagree_error_rate, 2)}
+        </div>
+      ` : EmptyState({ title: "Disagreement Analytics Not Generated", message: "Run experiments/run_experiments.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">3. Probability Calibration (Temperature Scaling)</h2><p class="card-desc">Fitted on validation only (T_ResNet18=${cal?.resnet18_temperature ?? "—"}, T_EffNetB0=${cal?.efficientnetb0_temperature ?? "—"})</p></div>
+      </div>
+      ${cal ? `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="chart-wrap"><canvas id="calResnetChart" class="chart-canvas"></canvas></div>
+          <div class="chart-wrap"><canvas id="calEffnetChart" class="chart-canvas"></canvas></div>
+        </div>
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>Test Model</th><th>Uncal ECE</th><th>Cal ECE</th><th>Uncal Brier</th><th>Cal Brier</th><th>Uncal NLL</th><th>Cal NLL</th></tr></thead>
+            <tbody>
+              <tr><td>ResNet18</td><td class="mono">${fmtNum(cal.resnet18_test_uncalibrated.ece, 4)}</td><td class="mono">${fmtNum(cal.resnet18_test_calibrated.ece, 4)}</td><td class="mono">${fmtNum(cal.resnet18_test_uncalibrated.brier_score, 4)}</td><td class="mono">${fmtNum(cal.resnet18_test_calibrated.brier_score, 4)}</td><td class="mono">${fmtNum(cal.resnet18_test_uncalibrated.nll, 4)}</td><td class="mono">${fmtNum(cal.resnet18_test_calibrated.nll, 4)}</td></tr>
+              <tr><td>EfficientNetB0</td><td class="mono">${fmtNum(cal.efficientnetb0_test_uncalibrated.ece, 4)}</td><td class="mono">${fmtNum(cal.efficientnetb0_test_calibrated.ece, 4)}</td><td class="mono">${fmtNum(cal.efficientnetb0_test_uncalibrated.brier_score, 4)}</td><td class="mono">${fmtNum(cal.efficientnetb0_test_calibrated.brier_score, 4)}</td><td class="mono">${fmtNum(cal.efficientnetb0_test_uncalibrated.nll, 4)}</td><td class="mono">${fmtNum(cal.efficientnetb0_test_calibrated.nll, 4)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      ` : EmptyState({ title: "Calibration Results Missing", message: "Run experiments/run_experiments.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">4. Selective Prediction &amp; QGSE Ablation (E7 &amp; E8)</h2><p class="card-desc">Risk-coverage trade-off and component-wise ablation on held-out test split (N=2,729)</p></div>
+      </div>
+      ${sel ? `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="chart-wrap"><canvas id="rcChart" class="chart-canvas"></canvas></div>
+          <div class="table-wrap">
+            <table class="compact-table">
+              <thead><tr><th>QGSE Variant</th><th>Coverage</th><th>Review</th><th>Accepted Acc</th><th>Miss Rate</th></tr></thead>
+              <tbody>
+                ${sel.ablation_table.map((row) => `
+                  <tr>
+                    <td>${esc(row.variant)}</td>
+                    <td class="mono">${pct(row.coverage, 2)}</td>
+                    <td class="mono">${pct(row.review_rate, 2)}</td>
+                    <td class="mono">${pct(row.accepted_accuracy, 2)}</td>
+                    <td class="mono">${pct(row.defect_miss_rate, 2)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : EmptyState({ title: "Selective Prediction Data Missing", message: "Run experiments/run_experiments.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">5. Image-Quality Degradation Robustness (E5)</h2><p class="card-desc">Independent corruptions on all 2,729 test radiographs (clean archive unchanged)</p></div>
+      </div>
+      ${rob ? `
+        <div class="chart-wrap" style="margin-bottom:14px;"><canvas id="robChart" class="chart-canvas"></canvas></div>
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>Condition</th><th>ResNet18 Acc</th><th>EffNetB0 Acc</th><th>Quality Flagged</th><th>QGSE Coverage</th><th>QGSE Accepted Acc</th></tr></thead>
+            <tbody>
+              ${rob.conditions.map((c) => `
+                <tr>
+                  <td>${esc(c.label)}</td>
+                  <td class="mono">${pct(c.resnet18_accuracy, 2)}</td>
+                  <td class="mono">${pct(c.efficientnetb0_accuracy, 2)}</td>
+                  <td class="mono">${pct(c.quality_poor_or_uncertain_rate, 2)}</td>
+                  <td class="mono">${pct(c.qgse_coverage, 2)}</td>
+                  <td class="mono">${c.qgse_coverage > 0 ? pct(c.qgse_accepted_accuracy, 2) : "100% Deferred"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : EmptyState({ title: "Robustness Experiment Not Executed", message: "Run experiments/run_robustness.py." })}
+    </section>
+  `;
+}
+
+function renderModelConfigPage() {
+  const cfg = state.configData;
+  const models = state.modelsStatus?.models || [];
+  if (!cfg) {
+    return `${PageHeader({ title: "Model Configuration", subtitle: "Read-only model contracts and validation-frozen thresholds." })}${LoadingState({ rows: 4 })}`;
+  }
+  return `
+    ${PageHeader({
+      title: "Model Configuration",
+      subtitle: "Verified model contracts, temperature scaling parameters, and validation-derived QGSE thresholds.",
+    })}
+
+    <section class="surface-card">
+      <div class="card-header"><h2 class="card-title">Core Deep-Learning Models (Strictly 3)</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Framework</th><th>Input Shape</th><th>Output Shape</th><th>Preprocessing</th><th>Artifact</th></tr></thead>
+          <tbody>
+            ${models.map((m) => {
+              const key = m.model_name === "ResNet18" ? "resnet18" : m.model_name === "EfficientNetB0" ? "efficientnetb0" : "unet";
+              const mc = cfg.models?.[key] || {};
+              return `
+                <tr>
+                  <td><strong>${esc(m.model_name)}</strong><div class="card-desc mono">${esc(m.version)}</div></td>
+                  <td>${esc(m.framework)}</td>
+                  <td class="mono">${esc(JSON.stringify(m.input_shape))}</td>
+                  <td class="mono">${esc(JSON.stringify(m.output_shape))}</td>
+                  <td class="mono" style="font-size:12px;">${esc(mc.scaling || "—")}</td>
+                  <td class="mono" style="font-size:12px;">${esc(mc.checkpoint_path || m.checkpoint_path)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="surface-card">
+        <div class="card-header"><div><h2 class="card-title">Calibration &amp; QGSE Decision Thresholds</h2><p class="card-desc">${esc(cfg.qgse?.source || "")}</p></div></div>
+        <table class="compact-table">
+          <tbody>
+            <tr><td>ResNet18 Temperature</td><td class="mono">${cfg.calibration?.resnet18_temperature}</td></tr>
+            <tr><td>EfficientNetB0 Temperature</td><td class="mono">${cfg.calibration?.efficientnetb0_temperature}</td></tr>
+            <tr><td>Min Calibrated Confidence</td><td class="mono">${cfg.qgse?.min_calibrated_confidence}</td></tr>
+            <tr><td>Min Probability Margin</td><td class="mono">${cfg.qgse?.min_probability_margin}</td></tr>
+            <tr><td>Max Predictive Entropy</td><td class="mono">${cfg.qgse?.max_predictive_entropy}</td></tr>
+            <tr><td>Max Jensen-Shannon Divergence</td><td class="mono">${cfg.qgse?.max_js_divergence}</td></tr>
+            <tr><td>Require Model Agreement</td><td class="mono">${cfg.qgse?.require_model_agreement_for_auto_prediction}</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="surface-card">
+        <div class="card-header"><div><h2 class="card-title">Validation-Derived Image Quality Thresholds</h2><p class="card-desc">${esc(cfg.quality_thresholds?.source || "")}</p></div></div>
+        <table class="compact-table">
+          <tbody>
+            <tr><td>Blur Poor / Acceptable</td><td class="mono">&lt; ${cfg.quality_thresholds?.blur_laplacian_var_poor} / &lt; ${cfg.quality_thresholds?.blur_laplacian_var_acceptable}</td></tr>
+            <tr><td>Contrast Poor / Acceptable</td><td class="mono">&lt; ${cfg.quality_thresholds?.contrast_std_poor} / &lt; ${cfg.quality_thresholds?.contrast_std_acceptable}</td></tr>
+            <tr><td>Noise &sigma; Acceptable / Poor</td><td class="mono">&gt; ${cfg.quality_thresholds?.noise_sigma_acceptable} / &gt; ${cfg.quality_thresholds?.noise_sigma_poor}</td></tr>
+            <tr><td>Brightness Range</td><td class="mono">${cfg.quality_thresholds?.brightness_mean_low} – ${cfg.quality_thresholds?.brightness_mean_high}</td></tr>
+            <tr><td>Clipping Fraction Poor</td><td class="mono">&gt; ${cfg.quality_thresholds?.clipping_fraction_poor}</td></tr>
+            <tr><td>Minimum Resolution</td><td class="mono">${cfg.quality_thresholds?.min_resolution} px</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  `;
+}
+
+function renderSettingsPage() {
+  const s = state.settings;
+  return `
+    ${PageHeader({
+      title: "Settings",
+      subtitle: "Workstation inspection defaults and interface accessibility preferences.",
+    })}
+
+    <section class="surface-card" style="max-width:720px;">
+      <div class="card-header"><h2 class="card-title">Workstation Defaults (Saved Locally)</h2></div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Enable Grad-CAM explanations by default</span>
+          <input type="checkbox" id="setGradcam" ${s.defaultGradcam ? "checked" : ""} />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Enable U-Net segmentation by default</span>
+          <input type="checkbox" id="setSeg" ${s.defaultSegmentation ? "checked" : ""} />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Open radiograph viewer in Synchronized Compare mode</span>
+          <input type="checkbox" id="setCompare" ${s.defaultCompareMode ? "checked" : ""} />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Compact inspection table density</span>
+          <input type="checkbox" id="setCompact" ${s.compactTables ? "checked" : ""} />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Reduce interface transitions</span>
+          <input type="checkbox" id="setReducedMotion" ${s.reducedMotion ? "checked" : ""} />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center; gap:16px;">
+          <span>Default overlay opacity (%)</span>
+          <input type="number" id="setOpacity" min="10" max="100" value="${s.defaultOverlayOpacity}" style="width:90px; padding:6px 8px; border:1px solid var(--border-strong); border-radius:4px;" />
+        </label>
+        <div style="display:flex; gap:10px; margin-top:6px;">
+          <button class="btn btn-primary" id="saveSettingsBtn" type="button">Save Preferences</button>
+          <button class="btn" id="pingBackendBtn" type="button">Check Backend Health</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+// ==================== CHART HYDRATION & EVENT WIRING ====================
+function hydrateCharts() {
+  if (state.route === "performance" && state.performanceTab === "test" && state.compareData?.baseline_comparison) {
+    const b = state.compareData.baseline_comparison;
+    renderConfusionMatrix(document.getElementById("perfCmResnet"), b.resnet18.confusion_matrix, CANONICAL_CLASSES, "ResNet18 Test Confusion Matrix");
+    renderConfusionMatrix(document.getElementById("perfCmEffnet"), b.efficientnetb0.confusion_matrix, CANONICAL_CLASSES, "EfficientNetB0 Test Confusion Matrix");
+    const rocs = state.compareData.roc_curves_test;
+    if (rocs) {
+      const colors = ["#D46E3E", "#477A92", "#31775B", "#B47A29"];
+      const mkSeries = (m) => [
+        { label: "Chance", points: [[0, 0], [1, 1]], color: "#A6AAA2", dashed: true },
+        ...CANONICAL_CLASSES.map((c, i) => ({
+          label: `${c} (AUC=${m[c].auc.toFixed(3)})`,
+          points: m[c].points,
+          color: colors[i],
+          pointRadius: 2.5,
+        })),
+      ];
+      renderLinePlot(document.getElementById("perfRocResnet"), mkSeries(rocs.resnet18), {
+        title: "ResNet18 One-vs-Rest ROC (Test)", xLabel: "False Positive Rate", yLabel: "True Positive Rate",
+      });
+      renderLinePlot(document.getElementById("perfRocEffnet"), mkSeries(rocs.efficientnetb0), {
+        title: "EfficientNetB0 One-vs-Rest ROC (Test)", xLabel: "False Positive Rate", yLabel: "True Positive Rate",
+      });
+    }
   }
 
-  if (state.analyticsSub === "calibration" && a?.calibration) {
-    const cal = a.calibration;
-    const qt = a.config_thresholds?.quality_thresholds || {};
-    const qdist = a.quality_distribution;
-    elC.innerHTML = `
-      <div class="card">
-        <div class="card-head"><div><div class="card-title">E6 Temperature Scaling (Fitted on Validation Only)</div><div class="card-sub">T_ResNet18 = ${cal.resnet18_temperature} | T_EfficientNetB0 = ${cal.efficientnetb0_temperature}</div></div></div>
-        <table>
-          <thead><tr><th>Model (Test)</th><th>Uncal ECE</th><th>Cal ECE</th><th>Uncal Brier</th><th>Cal Brier</th><th>Uncal NLL</th><th>Cal NLL</th></tr></thead>
-          <tbody>
-            <tr><td><strong>ResNet18</strong></td><td class="mono">${num(cal.resnet18_test_uncalibrated.ece, 4)}</td><td class="mono">${num(cal.resnet18_test_calibrated.ece, 4)}</td><td class="mono">${num(cal.resnet18_test_uncalibrated.brier_score, 4)}</td><td class="mono">${num(cal.resnet18_test_calibrated.brier_score, 4)}</td><td class="mono">${num(cal.resnet18_test_uncalibrated.nll, 4)}</td><td class="mono">${num(cal.resnet18_test_calibrated.nll, 4)}</td></tr>
-            <tr><td><strong>EfficientNetB0</strong></td><td class="mono">${num(cal.efficientnetb0_test_uncalibrated.ece, 4)}</td><td class="mono">${num(cal.efficientnetb0_test_calibrated.ece, 4)}</td><td class="mono">${num(cal.efficientnetb0_test_uncalibrated.brier_score, 4)}</td><td class="mono">${num(cal.efficientnetb0_test_calibrated.brier_score, 4)}</td><td class="mono">${num(cal.efficientnetb0_test_uncalibrated.nll, 4)}</td><td class="mono">${num(cal.efficientnetb0_test_calibrated.nll, 4)}</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="grid-2">
-        <div class="card"><canvas id="relRn" class="chart-canvas"></canvas></div>
-        <div class="card"><canvas id="relEff" class="chart-canvas"></canvas></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div><div class="card-title">Validation-Derived Image Quality Thresholds (Q)</div><div class="card-sub">${esc(qt.source)}</div></div></div>
-        <table>
-          <thead><tr><th>Indicator</th><th>Poor Threshold</th><th>Acceptable Threshold</th><th>Clean Validation p05–p95</th></tr></thead>
-          <tbody>
-            <tr><td>Blur (Laplacian Var)</td><td class="mono">&lt; ${qt.blur_laplacian_var_poor}</td><td class="mono">&lt; ${qt.blur_laplacian_var_acceptable}</td><td class="mono">${qdist ? `${num(qdist.clean_val_percentiles.blur.p05, 1)} – ${num(qdist.clean_val_percentiles.blur.p95, 1)}` : "—"}</td></tr>
-            <tr><td>Contrast (Std)</td><td class="mono">&lt; ${qt.contrast_std_poor}</td><td class="mono">&lt; ${qt.contrast_std_acceptable}</td><td class="mono">${qdist ? `${num(qdist.clean_val_percentiles.contrast.p05, 1)} – ${num(qdist.clean_val_percentiles.contrast.p95, 1)}` : "—"}</td></tr>
-            <tr><td>Noise (&sigma;)</td><td class="mono">&gt; ${qt.noise_sigma_poor}</td><td class="mono">&gt; ${qt.noise_sigma_acceptable}</td><td class="mono">${qdist ? `${num(qdist.clean_val_percentiles.noise.p05, 2)} – ${num(qdist.clean_val_percentiles.noise.p95, 2)}` : "—"}</td></tr>
-            <tr><td>Brightness Mean</td><td class="mono">&lt; ${qt.brightness_mean_low} or &gt; ${qt.brightness_mean_high}</td><td class="mono">In range</td><td class="mono">${qdist ? `${num(qdist.clean_val_percentiles.brightness.p05, 1)} – ${num(qdist.clean_val_percentiles.brightness.p95, 1)}` : "—"}</td></tr>
-          </tbody>
-        </table>
-      </div>
-    `;
-    const pts = (bins) => bins.filter((b) => b.count > 0).map((b) => [b.confidence, b.accuracy]);
-    drawLineChart("relRn", [
-      { label: "Perfect", points: [[0, 0], [1, 1]], color: "#64748b", dashed: true },
-      { label: "Uncalibrated", points: pts(cal.resnet18_test_uncalibrated.bins), color: "#f59e0b" },
-      { label: "Calibrated", points: pts(cal.resnet18_test_calibrated.bins), color: "#38bdf8" },
-    ], "Confidence", "ResNet18 Test Reliability Diagram");
-    drawLineChart("relEff", [
-      { label: "Perfect", points: [[0, 0], [1, 1]], color: "#64748b", dashed: true },
-      { label: "Uncalibrated", points: pts(cal.efficientnetb0_test_uncalibrated.bins), color: "#f59e0b" },
-      { label: "Calibrated", points: pts(cal.efficientnetb0_test_calibrated.bins), color: "#22c55e" },
-    ], "Confidence", "EfficientNetB0 Test Reliability Diagram");
-  }
-
-  if (state.analyticsSub === "qgse" && a?.selective_prediction && a?.robustness) {
-    const sel = a.selective_prediction;
-    const rob = a.robustness;
-    elQ.innerHTML = `
-      <div class="grid-2">
-        <div class="card"><canvas id="rcChart" class="chart-canvas"></canvas></div>
-        <div class="card"><canvas id="robChart" class="chart-canvas"></canvas></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div class="card-title">E8: QGSE Ablation Study (Official Test Split, N=2,729)</div></div>
-        <table>
-          <thead><tr><th>Variant</th><th>Coverage</th><th>Review Rate</th><th>Accepted Acc</th><th>Accepted Error</th><th>Accepted F1</th><th>Defect Miss Rate</th></tr></thead>
-          <tbody>
-            ${sel.ablation_table.map((r) => `
-              <tr><td><strong>${esc(r.variant)}</strong></td><td class="mono">${pct(r.coverage, 2)}</td><td class="mono">${pct(r.review_rate, 2)}</td><td class="mono">${pct(r.accepted_accuracy, 2)}</td><td class="mono">${pct(r.accepted_error_rate, 2)}</td><td class="mono">${pct(r.accepted_macro_f1, 2)}</td><td class="mono">${pct(r.defect_miss_rate, 2)}</td></tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-      <div class="card">
-        <div class="card-head"><div class="card-title">E5: Controlled Degradation Robustness (13 Conditions, N=2,729 each)</div></div>
-        <table>
-          <thead><tr><th>Condition</th><th>ResNet18 Acc</th><th>EffNetB0 Acc</th><th>Quality Flagged</th><th>QGSE Coverage</th><th>QGSE Accepted Acc</th></tr></thead>
-          <tbody>
-            ${rob.conditions.map((r) => `
-              <tr><td>${esc(r.label)}</td><td class="mono">${pct(r.resnet18_accuracy, 2)}</td><td class="mono">${pct(r.efficientnetb0_accuracy, 2)}</td><td class="mono">${pct(r.quality_poor_or_uncertain_rate, 2)}</td><td class="mono">${pct(r.qgse_coverage, 2)}</td><td class="mono">${r.qgse_coverage > 0 ? pct(r.qgse_accepted_accuracy, 2) : "— (100% Review)"}</td></tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-    const rc = sel.risk_coverage_curves;
-    drawLineChart("rcChart", [
-      { label: "ResNet18", points: rc.resnet18.map((p) => [p.coverage, p.risk]), color: "#38bdf8" },
-      { label: "EffNetB0", points: rc.efficientnetb0.map((p) => [p.coverage, p.risk]), color: "#f59e0b" },
-      { label: "Consensus", points: rc.consensus.map((p) => [p.coverage, p.risk]), color: "#a78bfa" },
-      { label: "QGSE", points: [[sel.qgse_test_summary.coverage, sel.qgse_test_summary.accepted_error_rate]], color: "#22c55e" },
-    ], "Coverage", "E7: Risk-Coverage Curve (Lower Error is Better)", 0, 0.25);
-
-    const validRob = rob.conditions.map((r, i) => [i, r.qgse_coverage > 0 ? r.qgse_accepted_accuracy : null]).filter((p) => p[1] !== null);
-    drawLineChart("robChart", [
-      { label: "ResNet18", points: rob.conditions.map((r, i) => [i, r.resnet18_accuracy]), color: "#38bdf8" },
-      { label: "EffNetB0", points: rob.conditions.map((r, i) => [i, r.efficientnetb0_accuracy]), color: "#f59e0b" },
-      { label: "QGSE Accepted", points: validRob, color: "#22c55e" },
-    ], "Condition", "E5: Accuracy Under Degradation", 0.65, 0.95, rob.conditions.map((r, i) => [i, r.short_name]));
+  if (state.route === "analytics" && state.analyticsData) {
+    const a = state.analyticsData;
+    if (a.test_quality_histograms) {
+      const h = a.test_quality_histograms;
+      renderBarChart(document.getElementById("qBlurChart"), h.blur.map((x) => ({ label: x.range, value: x.count })), {
+        title: "Blur (Laplacian Var) Distribution", xLabel: "Laplacian Var Bin", yLabel: "Images", color: "#477A92",
+      });
+      renderBarChart(document.getElementById("qContrastChart"), h.contrast.map((x) => ({ label: x.range, value: x.count })), {
+        title: "Contrast (Std) Distribution", xLabel: "Std Bin", yLabel: "Images", color: "#31775B",
+      });
+      renderBarChart(document.getElementById("qNoiseChart"), h.noise.map((x) => ({ label: x.range, value: x.count })), {
+        title: "Noise (Sigma) Distribution", xLabel: "Sigma Bin", yLabel: "Images", color: "#B47A29",
+      });
+    }
+    if (a.disagreement_distributions) {
+      const dd = a.disagreement_distributions;
+      renderBarChart(document.getElementById("jsdHistChart"), dd.jsd_histogram.map((x) => ({ label: x.bin, value: x.count })), {
+        title: "Jensen-Shannon Divergence Distribution", xLabel: "JSD Bin", yLabel: "Test Images", color: "#292F32",
+      });
+      renderBarChart(
+        document.getElementById("disByClassChart"),
+        CANONICAL_CLASSES.map((c) => ({ label: c, value: Number((dd.by_true_class[c].disagreement_rate * 100).toFixed(2)) })),
+        { title: "Disagreement Rate (%) by True Class", xLabel: "True Class", yLabel: "Disagreement (%)", color: "#D46E3E" }
+      );
+    }
+    if (a.calibration) {
+      const cal = a.calibration;
+      const pts = (bins) => bins.filter((b) => b.count > 0).map((b) => [b.confidence, b.accuracy]);
+      renderLinePlot(document.getElementById("calResnetChart"), [
+        { label: "Perfect", points: [[0, 0], [1, 1]], color: "#A6AAA2", dashed: true },
+        { label: `Uncalibrated (ECE=${cal.resnet18_test_uncalibrated.ece})`, points: pts(cal.resnet18_test_uncalibrated.bins), color: "#B47A29" },
+        { label: `Temp-Scaled (ECE=${cal.resnet18_test_calibrated.ece})`, points: pts(cal.resnet18_test_calibrated.bins), color: "#D46E3E" },
+      ], { title: "ResNet18 Test Reliability Diagram", xLabel: "Confidence", yLabel: "Empirical Accuracy" });
+      renderLinePlot(document.getElementById("calEffnetChart"), [
+        { label: "Perfect", points: [[0, 0], [1, 1]], color: "#A6AAA2", dashed: true },
+        { label: `Uncalibrated (ECE=${cal.efficientnetb0_test_uncalibrated.ece})`, points: pts(cal.efficientnetb0_test_uncalibrated.bins), color: "#B47A29" },
+        { label: `Temp-Scaled (ECE=${cal.efficientnetb0_test_calibrated.ece})`, points: pts(cal.efficientnetb0_test_calibrated.bins), color: "#31775B" },
+      ], { title: "EfficientNetB0 Test Reliability Diagram", xLabel: "Confidence", yLabel: "Empirical Accuracy" });
+    }
+    if (a.selective_prediction) {
+      const sel = a.selective_prediction;
+      const rc = sel.risk_coverage_curves;
+      renderLinePlot(document.getElementById("rcChart"), [
+        { label: "ResNet18 Conf", points: rc.resnet18.map((p) => [p.coverage, p.risk]), color: "#477A92", pointRadius: 3 },
+        { label: "EffNetB0 Conf", points: rc.efficientnetb0.map((p) => [p.coverage, p.risk]), color: "#B47A29", pointRadius: 3 },
+        { label: "Consensus Conf", points: rc.consensus.map((p) => [p.coverage, p.risk]), color: "#292F32", pointRadius: 3 },
+        { label: "Full QGSE", points: [[sel.qgse_test_summary.coverage, sel.qgse_test_summary.accepted_error_rate]], color: "#D46E3E", pointRadius: 8 },
+      ], { title: "E7: Selective Risk-Coverage Curve", xLabel: "Coverage", yLabel: "Accepted Error Rate", yMin: 0, yMax: 0.25 });
+    }
+    if (a.robustness) {
+      const conds = a.robustness.conditions;
+      const validQgse = conds.map((c, i) => [i, c.qgse_coverage > 0 ? c.qgse_accepted_accuracy : null]).filter((p) => p[1] !== null);
+      renderLinePlot(document.getElementById("robChart"), [
+        { label: "ResNet18 (100%)", points: conds.map((c, i) => [i, c.resnet18_accuracy]), color: "#477A92" },
+        { label: "EffNetB0 (100%)", points: conds.map((c, i) => [i, c.efficientnetb0_accuracy]), color: "#B47A29" },
+        { label: "QGSE Accepted", points: validQgse, color: "#31775B" },
+      ], {
+        title: "E5: Accuracy Under Controlled Degradation (N=2,729)",
+        xLabel: "Degradation Condition",
+        yLabel: "Accuracy",
+        yMin: 0.65,
+        yMax: 0.94,
+        xTicks: conds.map((c, i) => [i, c.short_name]),
+      });
+    }
   }
 }
+
+function wireRouteEvents() {
+  const root = document.getElementById("workspaceRoot");
+
+  // Shared retry / refresh / navigation buttons
+  document.getElementById("retryBackendBtn")?.addEventListener("click", refreshAll);
+  document.getElementById("wbRefreshBtn")?.addEventListener("click", refreshAll);
+  document.getElementById("histRefreshBtn")?.addEventListener("click", refreshAll);
+  document.getElementById("wbNewInspectBtn")?.addEventListener("click", () => {
+    document.getElementById("uploadWorkbenchSection")?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("wbFileInput")?.click();
+  });
+
+  // Upload zone
+  const dz = document.getElementById("wbDropzone");
+  const fi = document.getElementById("wbFileInput");
+  if (dz && fi) {
+    dz.addEventListener("click", () => fi.click());
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      queueUploadedFiles(e.dataTransfer.files);
+    });
+    fi.addEventListener("change", () => queueUploadedFiles(fi.files));
+  }
+
+  document.getElementById("optGradcamChk")?.addEventListener("change", (e) => { state.optGradcam = e.target.checked; });
+  document.getElementById("optSegChk")?.addEventListener("change", (e) => { state.optSegmentation = e.target.checked; });
+  document.getElementById("clearQueueBtn")?.addEventListener("click", () => {
+    state.queuedFiles.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
+    state.queuedFiles = [];
+    render();
+  });
+  document.getElementById("runInspectBtn")?.addEventListener("click", runQueuedInspections);
+
+  root.querySelectorAll("[data-remove-q]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeQueuedFile(btn.dataset.removeQ);
+    });
+  });
+
+  // Open detail rows / buttons
+  root.querySelectorAll("[data-open-id]").forEach((el) => {
+    el.addEventListener("click", () => openInspectionDetail(el.dataset.openId));
+  });
+
+  // Workbench filters & pagination & sorting
+  const applyWbFilters = async (resetOffset = true) => {
+    state.wbFilters.search = document.getElementById("wbSearchInput")?.value || "";
+    state.wbFilters.decision_state = document.getElementById("wbDecisionFilter")?.value || "";
+    state.wbFilters.review_status = document.getElementById("wbReviewFilter")?.value || "";
+    if (resetOffset) state.wbHistory.offset = 0;
+    await fetchHistoryFor(state.wbHistory, state.wbFilters);
+    render();
+  };
+  document.getElementById("wbFilterApplyBtn")?.addEventListener("click", () => applyWbFilters(true));
+  document.getElementById("wbSearchInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") applyWbFilters(true); });
+  document.getElementById("wbPrevPage")?.addEventListener("click", async () => {
+    state.wbHistory.offset = Math.max(0, state.wbHistory.offset - state.wbHistory.limit);
+    await applyWbFilters(false);
+  });
+  document.getElementById("wbNextPage")?.addEventListener("click", async () => {
+    state.wbHistory.offset += state.wbHistory.limit;
+    await applyWbFilters(false);
+  });
+
+  // History page filters & pagination
+  const applyHistFilters = async (resetOffset = true) => {
+    state.histFilters.search = document.getElementById("histSearch")?.value || "";
+    state.histFilters.predicted_defect = document.getElementById("histDefect")?.value || "";
+    state.histFilters.decision_state = document.getElementById("histDecision")?.value || "";
+    state.histFilters.review_status = document.getElementById("histReview")?.value || "";
+    state.histFilters.date_from = document.getElementById("histDateFrom")?.value || "";
+    state.histFilters.date_to = document.getElementById("histDateTo")?.value || "";
+    if (resetOffset) state.fullHistory.offset = 0;
+    await fetchHistoryFor(state.fullHistory, state.histFilters);
+    render();
+  };
+  document.getElementById("histApplyBtn")?.addEventListener("click", () => applyHistFilters(true));
+  document.getElementById("histSearch")?.addEventListener("keydown", (e) => { if (e.key === "Enter") applyHistFilters(true); });
+  document.getElementById("histResetBtn")?.addEventListener("click", async () => {
+    state.histFilters = { search: "", predicted_defect: "", decision_state: "", quality_label: "", review_status: "", date_from: "", date_to: "", sort_by: "timestamp_utc", sort_dir: "desc" };
+    state.fullHistory.offset = 0;
+    await fetchHistoryFor(state.fullHistory, state.histFilters);
+    render();
+  });
+  document.getElementById("histPrevBtn")?.addEventListener("click", async () => {
+    state.fullHistory.offset = Math.max(0, state.fullHistory.offset - state.fullHistory.limit);
+    await applyHistFilters(false);
+  });
+  document.getElementById("histNextBtn")?.addEventListener("click", async () => {
+    state.fullHistory.offset += state.fullHistory.limit;
+    await applyHistFilters(false);
+  });
+
+  // Column sorting
+  root.querySelectorAll("th.sortable").forEach((th) => {
+    th.addEventListener("click", async () => {
+      const col = th.dataset.sort;
+      const filters = state.route === "history" ? state.histFilters : state.wbFilters;
+      const target = state.route === "history" ? state.fullHistory : state.wbHistory;
+      if (filters.sort_by === col) {
+        filters.sort_dir = filters.sort_dir === "desc" ? "asc" : "desc";
+      } else {
+        filters.sort_by = col;
+        filters.sort_dir = "desc";
+      }
+      target.offset = 0;
+      await fetchHistoryFor(target, filters);
+      render();
+    });
+  });
+
+  // Detailed Inspection Result Controls
+  document.getElementById("backFromDetailBtn")?.addEventListener("click", () => navigateTo(state.previousRoute || "workbench"));
+  document.getElementById("backFromDetailBtn2")?.addEventListener("click", () => navigateTo("workbench"));
+  document.getElementById("detailNewInspectBtn")?.addEventListener("click", () => {
+    navigateTo("workbench");
+    setTimeout(() => document.getElementById("wbFileInput")?.click(), 60);
+  });
+
+  root.querySelectorAll("[data-viz-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.viewer.mode = btn.dataset.vizMode;
+      state.viewer.showOriginalHold = false;
+      render();
+    });
+  });
+
+  document.getElementById("toggleCompareSyncBtn")?.addEventListener("click", () => {
+    state.viewer.compareSync = !state.viewer.compareSync;
+    render();
+  });
+
+  const syncDomTransforms = () => {
+    const t = `translate(${state.viewer.panX}px, ${state.viewer.panY}px) scale(${state.viewer.zoom})`;
+    root.querySelectorAll(".viewer-transform-layer").forEach((el) => { el.style.transform = t; });
+    const readout = document.getElementById("zoomReadout");
+    if (readout) readout.textContent = `${Math.round(state.viewer.zoom * 100)}%`;
+  };
+
+  document.getElementById("zoomInBtn")?.addEventListener("click", () => {
+    state.viewer.zoom = Math.min(4.0, Number((state.viewer.zoom + 0.25).toFixed(2)));
+    syncDomTransforms();
+  });
+  document.getElementById("zoomOutBtn")?.addEventListener("click", () => {
+    state.viewer.zoom = Math.max(0.5, Number((state.viewer.zoom - 0.25).toFixed(2)));
+    syncDomTransforms();
+  });
+  document.getElementById("fitViewBtn")?.addEventListener("click", () => {
+    state.viewer.zoom = 1.0;
+    state.viewer.panX = 0;
+    state.viewer.panY = 0;
+    syncDomTransforms();
+  });
+  document.getElementById("resetViewBtn")?.addEventListener("click", () => {
+    state.viewer.zoom = 1.0;
+    state.viewer.panX = 0;
+    state.viewer.panY = 0;
+    state.viewer.contrastPct = 100;
+    state.viewer.showOriginalHold = false;
+    render();
+  });
+  document.getElementById("toggleOriginalBtn")?.addEventListener("click", () => {
+    state.viewer.showOriginalHold = !state.viewer.showOriginalHold;
+    render();
+  });
+
+  document.getElementById("overlayOpacitySlider")?.addEventListener("input", (e) => {
+    state.viewer.overlayOpacity = Number(e.target.value);
+    const lbl = document.getElementById("overlayOpacityVal");
+    if (lbl) lbl.textContent = `${state.viewer.overlayOpacity}%`;
+    const img = document.getElementById("activeOverlayLayer");
+    if (img) img.style.opacity = state.viewer.overlayOpacity / 100;
+  });
+
+  document.getElementById("contrastSlider")?.addEventListener("input", (e) => {
+    state.viewer.contrastPct = Number(e.target.value);
+    const lbl = document.getElementById("contrastVal");
+    if (lbl) lbl.textContent = `${state.viewer.contrastPct}%`;
+    root.querySelectorAll(".viewer-transform-layer img").forEach((img) => {
+      img.style.filter = `contrast(${state.viewer.contrastPct}%)`;
+    });
+  });
+
+  // Synchronized Mouse Drag Pan & Wheel Zoom
+  root.querySelectorAll(".viewer-pane").forEach((pane) => {
+    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    pane.addEventListener("mousedown", (e) => {
+      dragging = true;
+      sx = e.clientX; sy = e.clientY;
+      ox = state.viewer.panX; oy = state.viewer.panY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      state.viewer.panX = ox + (e.clientX - sx);
+      state.viewer.panY = oy + (e.clientY - sy);
+      syncDomTransforms();
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    pane.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.15 : -0.15;
+      state.viewer.zoom = Math.min(4.0, Math.max(0.5, Number((state.viewer.zoom + delta).toFixed(2))));
+      syncDomTransforms();
+    }, { passive: false });
+  });
+
+  // Review persistence
+  root.querySelectorAll("[data-review-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!state.activeInspection) return;
+      const status = btn.dataset.reviewAction;
+      const reviewer_notes = document.getElementById("reviewerNotesInput")?.value || "";
+      try {
+        const updated = await apiFetch(`/api/inspection/${encodeURIComponent(state.activeInspection.inspection_id)}/review`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, reviewer_notes }),
+        });
+        state.activeInspection = updated;
+        await Promise.all([
+          fetchCoreState(),
+          fetchHistoryFor(state.wbHistory, state.wbFilters),
+          fetchHistoryFor(state.fullHistory, state.histFilters),
+        ]);
+        ToastNotification(`Review saved as '${status}'`, "success");
+        render();
+      } catch (err) {
+        ToastNotification(`Failed to save review: ${err.message}`, "error");
+      }
+    });
+  });
+
+  // Model Performance subtabs
+  root.querySelectorAll("[data-perf-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.performanceTab = btn.dataset.perfTab;
+      render();
+    });
+  });
+
+  // Settings save & ping
+  document.getElementById("saveSettingsBtn")?.addEventListener("click", () => {
+    const next = {
+      defaultGradcam: document.getElementById("setGradcam").checked,
+      defaultSegmentation: document.getElementById("setSeg").checked,
+      defaultCompareMode: document.getElementById("setCompare").checked,
+      compactTables: document.getElementById("setCompact").checked,
+      reducedMotion: document.getElementById("setReducedMotion").checked,
+      defaultOverlayOpacity: Math.min(100, Math.max(10, Number(document.getElementById("setOpacity").value || 75))),
+    };
+    state.settings = next;
+    state.optGradcam = next.defaultGradcam;
+    state.optSegmentation = next.defaultSegmentation;
+    state.viewer.overlayOpacity = next.defaultOverlayOpacity;
+    state.viewer.compareSync = next.defaultCompareMode;
+    saveSettings(next);
+    ToastNotification("Workstation preferences saved", "success");
+    render();
+  });
+
+  document.getElementById("pingBackendBtn")?.addEventListener("click", async () => {
+    try {
+      const h = await apiFetch("/api/health");
+      ToastNotification(`Backend healthy | models_loaded=${h.models_loaded}`, "success");
+    } catch (err) {
+      ToastNotification(`Backend check failed: ${err.message}`, "error");
+    }
+  });
+}
+
+function render() {
+  updateSidebarNav();
+  const root = document.getElementById("workspaceRoot");
+  if (!root) return;
+
+  if (state.loading && !state.modelsStatus) {
+    root.innerHTML = LoadingState({ rows: 5 });
+    return;
+  }
+
+  let html = "";
+  if (state.route === "workbench") html = renderWorkbenchPage();
+  else if (state.route === "detail") html = renderDetailPage();
+  else if (state.route === "history") html = renderHistoryPage();
+  else if (state.route === "performance") html = renderModelPerformancePage();
+  else if (state.route === "analytics") html = renderResearchAnalyticsPage();
+  else if (state.route === "config") html = renderModelConfigPage();
+  else if (state.route === "settings") html = renderSettingsPage();
+
+  root.innerHTML = html;
+  wireRouteEvents();
+  hydrateCharts();
+}
+
+// Sidebar & Mobile Toggle
+document.querySelectorAll("#sidebarNav .nav-item").forEach((btn) => {
+  btn.addEventListener("click", () => navigateTo(btn.dataset.route));
+});
+document.getElementById("mobileNavBtn")?.addEventListener("click", () => {
+  document.getElementById("sidebarNav")?.classList.toggle("open");
+});
 
 refreshAll();
