@@ -1,0 +1,17 @@
+{
+  "name": "U-Net with EfficientNetB0 Encoder",
+  "artifact_path": "segmentation_unet_v2.keras",
+  "framework": "TensorFlow 2.21 / Keras 3",
+  "keras_saved_version": "3.13.2",
+  "date_saved": "2026-02-18@13:26:59",
+  "input_shape": [null, 224, 224, 1],
+  "output_shape": [null, 224, 224, 1],
+  "output_activation": "sigmoid",
+  "preprocessing": "Grayscale float32 in [0.0, 255.0], resized to 224x224x1. Internal grayscale_to_rgb Conv2D + EfficientNetB0 encoder Rescaling(1/255) & Normalization.",
+  "channels": ["defect_foreground_probability"],
+  "limitations": [
+    "Weakly supervised using Grad-CAM pseudo-masks; not expert-annotated pixel defect masks.",
+    "No Defect is not a separate segmentation channel.",
+    "Must not be used as an independent classification vote or reported as expert-verified localization accuracy."
+  ]
+}

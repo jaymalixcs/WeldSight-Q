@@ -1,0 +1,96 @@
+{
+  "note": "Partial E5 results (ResNet18 + Quality Gate). EfficientNetB0 E5 stage blocked by host paging/commit limit.",
+  "conditions": [
+    {
+      "condition": "Clean Official Test",
+      "resnet18_accuracy": 0.79993,
+      "resnet18_macro_f1": 0.73841,
+      "quality_flagged_rate": 0.01392,
+      "resnet18_quality_kept_accuracy": 0.80045
+    },
+    {
+      "condition": "Gaussian Noise (sigma=12)",
+      "resnet18_accuracy": 0.79773,
+      "resnet18_macro_f1": 0.73288,
+      "quality_flagged_rate": 0.06229,
+      "resnet18_quality_kept_accuracy": 0.79758
+    },
+    {
+      "condition": "Gaussian Noise (sigma=25)",
+      "resnet18_accuracy": 0.75046,
+      "resnet18_macro_f1": 0.66517,
+      "quality_flagged_rate": 1.0,
+      "resnet18_quality_kept_accuracy": null
+    },
+    {
+      "condition": "Gaussian Blur (k=5)",
+      "resnet18_accuracy": 0.80506,
+      "resnet18_macro_f1": 0.74753,
+      "quality_flagged_rate": 0.09161,
+      "resnet18_quality_kept_accuracy": 0.78822
+    },
+    {
+      "condition": "Gaussian Blur (k=9)",
+      "resnet18_accuracy": 0.81971,
+      "resnet18_macro_f1": 0.763,
+      "quality_flagged_rate": 0.12422,
+      "resnet18_quality_kept_accuracy": 0.79833
+    },
+    {
+      "condition": "Motion Blur (L=9)",
+      "resnet18_accuracy": 0.82265,
+      "resnet18_macro_f1": 0.75478,
+      "quality_flagged_rate": 0.09894,
+      "resnet18_quality_kept_accuracy": 0.80805
+    },
+    {
+      "condition": "Motion Blur (L=15)",
+      "resnet18_accuracy": 0.81605,
+      "resnet18_macro_f1": 0.72204,
+      "quality_flagged_rate": 0.1081,
+      "resnet18_quality_kept_accuracy": 0.80115
+    },
+    {
+      "condition": "Reduced Contrast (alpha=0.5)",
+      "resnet18_accuracy": 0.81019,
+      "resnet18_macro_f1": 0.75003,
+      "quality_flagged_rate": 0.22243,
+      "resnet18_quality_kept_accuracy": 0.80867
+    },
+    {
+      "condition": "Reduced Contrast (alpha=0.3)",
+      "resnet18_accuracy": 0.78747,
+      "resnet18_macro_f1": 0.72046,
+      "quality_flagged_rate": 0.34445,
+      "resnet18_quality_kept_accuracy": 0.78647
+    },
+    {
+      "condition": "Brightness Dark (-45)",
+      "resnet18_accuracy": 0.80579,
+      "resnet18_macro_f1": 0.74871,
+      "quality_flagged_rate": 0.0546,
+      "resnet18_quality_kept_accuracy": 0.81279
+    },
+    {
+      "condition": "Brightness Bright (+45)",
+      "resnet18_accuracy": 0.78051,
+      "resnet18_macro_f1": 0.70477,
+      "quality_flagged_rate": 0.38952,
+      "resnet18_quality_kept_accuracy": 0.81813
+    },
+    {
+      "condition": "JPEG Compression (Q=25)",
+      "resnet18_accuracy": 0.80249,
+      "resnet18_macro_f1": 0.74126,
+      "quality_flagged_rate": 0.01392,
+      "resnet18_quality_kept_accuracy": 0.80305
+    },
+    {
+      "condition": "JPEG Compression (Q=10)",
+      "resnet18_accuracy": 0.78564,
+      "resnet18_macro_f1": 0.72056,
+      "quality_flagged_rate": 0.02638,
+      "resnet18_quality_kept_accuracy": 0.78171
+    }
+  ]
+}

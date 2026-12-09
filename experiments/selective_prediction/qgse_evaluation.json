@@ -1,0 +1,481 @@
+{
+  "validation_selected_config": {
+    "source": "Selected on RIAWELC-RS validation split (N=3,572)",
+    "min_calibrated_confidence": 0.75,
+    "min_probability_margin": 0.2,
+    "max_predictive_entropy": 0.85,
+    "max_js_divergence": 0.2,
+    "defect_min_confidence": 0.6,
+    "unet_foreground_area_threshold": 0.02,
+    "unet_peak_prob_threshold": 0.65,
+    "require_model_agreement_for_auto_prediction": true,
+    "validation_operating_metrics": {
+      "n_total": 3572,
+      "n_accepted": 3230,
+      "n_review": 342,
+      "coverage": 0.90426,
+      "review_rate": 0.09574,
+      "accepted_accuracy": 0.99102,
+      "accepted_error_rate": 0.00898,
+      "accepted_macro_f1": 0.98949,
+      "defect_miss_rate": 0.00037
+    }
+  },
+  "qgse_test_summary": {
+    "variant": "5. Full QGSE (+ U-Net Consistency Gate)",
+    "n_total": 2729,
+    "n_accepted": 2292,
+    "n_review": 437,
+    "coverage": 0.83987,
+    "review_rate": 0.16013,
+    "accepted_accuracy": 0.85384,
+    "accepted_error_rate": 0.14616,
+    "accepted_macro_f1": 0.75529,
+    "defect_miss_rate": 0.0
+  },
+  "ablation_table": [
+    {
+      "variant": "1. Baseline Dual Consensus (No Gate)",
+      "n_total": 2729,
+      "n_accepted": 2729,
+      "n_review": 0,
+      "coverage": 1.0,
+      "review_rate": 0.0,
+      "accepted_accuracy": 0.82997,
+      "accepted_error_rate": 0.17003,
+      "accepted_macro_f1": 0.77675,
+      "defect_miss_rate": 0.00366
+    },
+    {
+      "variant": "2. + Quality Gate (Q)",
+      "n_total": 2729,
+      "n_accepted": 2691,
+      "n_review": 38,
+      "coverage": 0.98608,
+      "review_rate": 0.01392,
+      "accepted_accuracy": 0.83129,
+      "accepted_error_rate": 0.16871,
+      "accepted_macro_f1": 0.77944,
+      "defect_miss_rate": 0.00372
+    },
+    {
+      "variant": "3. + Quality + Calibrated Uncertainty Gate",
+      "n_total": 2729,
+      "n_accepted": 2341,
+      "n_review": 388,
+      "coverage": 0.85782,
+      "review_rate": 0.14218,
+      "accepted_accuracy": 0.85476,
+      "accepted_error_rate": 0.14524,
+      "accepted_macro_f1": 0.76076,
+      "defect_miss_rate": 0.00055
+    },
+    {
+      "variant": "4. + Quality + Uncertainty + Agreement/JSD",
+      "n_total": 2729,
+      "n_accepted": 2308,
+      "n_review": 421,
+      "coverage": 0.84573,
+      "review_rate": 0.15427,
+      "accepted_accuracy": 0.85442,
+      "accepted_error_rate": 0.14558,
+      "accepted_macro_f1": 0.75494,
+      "defect_miss_rate": 0.00056
+    },
+    {
+      "variant": "5. Full QGSE (+ U-Net Consistency Gate)",
+      "n_total": 2729,
+      "n_accepted": 2292,
+      "n_review": 437,
+      "coverage": 0.83987,
+      "review_rate": 0.16013,
+      "accepted_accuracy": 0.85384,
+      "accepted_error_rate": 0.14616,
+      "accepted_macro_f1": 0.75529,
+      "defect_miss_rate": 0.0
+    }
+  ],
+  "risk_coverage_curves": {
+    "resnet18": [
+      {
+        "coverage": 0.3499,
+        "risk": 0.0534,
+        "accuracy": 0.9466
+      },
+      {
+        "coverage": 0.3771,
+        "risk": 0.05345,
+        "accuracy": 0.94655
+      },
+      {
+        "coverage": 0.4042,
+        "risk": 0.0544,
+        "accuracy": 0.9456
+      },
+      {
+        "coverage": 0.4313,
+        "risk": 0.05947,
+        "accuracy": 0.94053
+      },
+      {
+        "coverage": 0.4584,
+        "risk": 0.06315,
+        "accuracy": 0.93685
+      },
+      {
+        "coverage": 0.4855,
+        "risk": 0.06943,
+        "accuracy": 0.93057
+      },
+      {
+        "coverage": 0.5126,
+        "risk": 0.07577,
+        "accuracy": 0.92423
+      },
+      {
+        "coverage": 0.5398,
+        "risk": 0.08622,
+        "accuracy": 0.91378
+      },
+      {
+        "coverage": 0.5665,
+        "risk": 0.08732,
+        "accuracy": 0.91268
+      },
+      {
+        "coverage": 0.5936,
+        "risk": 0.09012,
+        "accuracy": 0.90988
+      },
+      {
+        "coverage": 0.6207,
+        "risk": 0.09976,
+        "accuracy": 0.90024
+      },
+      {
+        "coverage": 0.6479,
+        "risk": 0.10577,
+        "accuracy": 0.89423
+      },
+      {
+        "coverage": 0.675,
+        "risk": 0.10803,
+        "accuracy": 0.89197
+      },
+      {
+        "coverage": 0.7021,
+        "risk": 0.11273,
+        "accuracy": 0.88727
+      },
+      {
+        "coverage": 0.7292,
+        "risk": 0.11709,
+        "accuracy": 0.88291
+      },
+      {
+        "coverage": 0.7563,
+        "risk": 0.12403,
+        "accuracy": 0.87597
+      },
+      {
+        "coverage": 0.7834,
+        "risk": 0.12769,
+        "accuracy": 0.87231
+      },
+      {
+        "coverage": 0.8106,
+        "risk": 0.13608,
+        "accuracy": 0.86392
+      },
+      {
+        "coverage": 0.8377,
+        "risk": 0.14304,
+        "accuracy": 0.85696
+      },
+      {
+        "coverage": 0.8644,
+        "risk": 0.14964,
+        "accuracy": 0.85036
+      },
+      {
+        "coverage": 0.8915,
+        "risk": 0.15824,
+        "accuracy": 0.84176
+      },
+      {
+        "coverage": 0.9187,
+        "risk": 0.16554,
+        "accuracy": 0.83446
+      },
+      {
+        "coverage": 0.9458,
+        "risk": 0.17668,
+        "accuracy": 0.82332
+      },
+      {
+        "coverage": 0.9729,
+        "risk": 0.18719,
+        "accuracy": 0.81281
+      },
+      {
+        "coverage": 1.0,
+        "risk": 0.20007,
+        "accuracy": 0.79993
+      }
+    ],
+    "efficientnetb0": [
+      {
+        "coverage": 0.3499,
+        "risk": 0.00419,
+        "accuracy": 0.99581
+      },
+      {
+        "coverage": 0.3771,
+        "risk": 0.02138,
+        "accuracy": 0.97862
+      },
+      {
+        "coverage": 0.4042,
+        "risk": 0.04261,
+        "accuracy": 0.95739
+      },
+      {
+        "coverage": 0.4313,
+        "risk": 0.05268,
+        "accuracy": 0.94732
+      },
+      {
+        "coverage": 0.4584,
+        "risk": 0.05675,
+        "accuracy": 0.94325
+      },
+      {
+        "coverage": 0.4855,
+        "risk": 0.05962,
+        "accuracy": 0.94038
+      },
+      {
+        "coverage": 0.5126,
+        "risk": 0.06147,
+        "accuracy": 0.93853
+      },
+      {
+        "coverage": 0.5398,
+        "risk": 0.06382,
+        "accuracy": 0.93618
+      },
+      {
+        "coverage": 0.5665,
+        "risk": 0.06856,
+        "accuracy": 0.93144
+      },
+      {
+        "coverage": 0.5936,
+        "risk": 0.07222,
+        "accuracy": 0.92778
+      },
+      {
+        "coverage": 0.6207,
+        "risk": 0.07438,
+        "accuracy": 0.92562
+      },
+      {
+        "coverage": 0.6479,
+        "risk": 0.08145,
+        "accuracy": 0.91855
+      },
+      {
+        "coverage": 0.675,
+        "risk": 0.08903,
+        "accuracy": 0.91097
+      },
+      {
+        "coverage": 0.7021,
+        "risk": 0.09447,
+        "accuracy": 0.90553
+      },
+      {
+        "coverage": 0.7292,
+        "risk": 0.10251,
+        "accuracy": 0.89749
+      },
+      {
+        "coverage": 0.7563,
+        "risk": 0.11095,
+        "accuracy": 0.88905
+      },
+      {
+        "coverage": 0.7834,
+        "risk": 0.12021,
+        "accuracy": 0.87979
+      },
+      {
+        "coverage": 0.8106,
+        "risk": 0.12613,
+        "accuracy": 0.87387
+      },
+      {
+        "coverage": 0.8377,
+        "risk": 0.13342,
+        "accuracy": 0.86658
+      },
+      {
+        "coverage": 0.8644,
+        "risk": 0.13904,
+        "accuracy": 0.86096
+      },
+      {
+        "coverage": 0.8915,
+        "risk": 0.14673,
+        "accuracy": 0.85327
+      },
+      {
+        "coverage": 0.9187,
+        "risk": 0.15317,
+        "accuracy": 0.84683
+      },
+      {
+        "coverage": 0.9458,
+        "risk": 0.16428,
+        "accuracy": 0.83572
+      },
+      {
+        "coverage": 0.9729,
+        "risk": 0.171,
+        "accuracy": 0.829
+      },
+      {
+        "coverage": 1.0,
+        "risk": 0.18139,
+        "accuracy": 0.81861
+      }
+    ],
+    "consensus": [
+      {
+        "coverage": 0.3499,
+        "risk": 0.05026,
+        "accuracy": 0.94974
+      },
+      {
+        "coverage": 0.3771,
+        "risk": 0.05151,
+        "accuracy": 0.94849
+      },
+      {
+        "coverage": 0.4042,
+        "risk": 0.05258,
+        "accuracy": 0.94742
+      },
+      {
+        "coverage": 0.4313,
+        "risk": 0.05438,
+        "accuracy": 0.94562
+      },
+      {
+        "coverage": 0.4584,
+        "risk": 0.05596,
+        "accuracy": 0.94404
+      },
+      {
+        "coverage": 0.4855,
+        "risk": 0.06113,
+        "accuracy": 0.93887
+      },
+      {
+        "coverage": 0.5126,
+        "risk": 0.06362,
+        "accuracy": 0.93638
+      },
+      {
+        "coverage": 0.5398,
+        "risk": 0.06993,
+        "accuracy": 0.93007
+      },
+      {
+        "coverage": 0.5665,
+        "risk": 0.07568,
+        "accuracy": 0.92432
+      },
+      {
+        "coverage": 0.5936,
+        "risk": 0.08025,
+        "accuracy": 0.91975
+      },
+      {
+        "coverage": 0.6207,
+        "risk": 0.08442,
+        "accuracy": 0.91558
+      },
+      {
+        "coverage": 0.6479,
+        "risk": 0.09615,
+        "accuracy": 0.90385
+      },
+      {
+        "coverage": 0.675,
+        "risk": 0.10369,
+        "accuracy": 0.89631
+      },
+      {
+        "coverage": 0.7021,
+        "risk": 0.10908,
+        "accuracy": 0.89092
+      },
+      {
+        "coverage": 0.7292,
+        "risk": 0.11658,
+        "accuracy": 0.88342
+      },
+      {
+        "coverage": 0.7563,
+        "risk": 0.12403,
+        "accuracy": 0.87597
+      },
+      {
+        "coverage": 0.7834,
+        "risk": 0.1305,
+        "accuracy": 0.8695
+      },
+      {
+        "coverage": 0.8106,
+        "risk": 0.13698,
+        "accuracy": 0.86302
+      },
+      {
+        "coverage": 0.8377,
+        "risk": 0.14173,
+        "accuracy": 0.85827
+      },
+      {
+        "coverage": 0.8644,
+        "risk": 0.14498,
+        "accuracy": 0.85502
+      },
+      {
+        "coverage": 0.8915,
+        "risk": 0.14797,
+        "accuracy": 0.85203
+      },
+      {
+        "coverage": 0.9187,
+        "risk": 0.15158,
+        "accuracy": 0.84842
+      },
+      {
+        "coverage": 0.9458,
+        "risk": 0.15575,
+        "accuracy": 0.84425
+      },
+      {
+        "coverage": 0.9729,
+        "risk": 0.16083,
+        "accuracy": 0.83917
+      },
+      {
+        "coverage": 1.0,
+        "risk": 0.17003,
+        "accuracy": 0.82997
+      }
+    ]
+  }
+}

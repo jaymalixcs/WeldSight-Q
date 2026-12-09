@@ -1,0 +1,121 @@
+{
+  "project_name": "WeldSight-Q",
+  "version": "1.0.0",
+  "canonical_classes": [
+    "crack",
+    "lack_of_penetration",
+    "no_defect",
+    "porosity"
+  ],
+  "defect_classes": [
+    "crack",
+    "lack_of_penetration",
+    "porosity"
+  ],
+  "models": {
+    "resnet18": {
+      "framework": "pytorch",
+      "checkpoint_path": "models/resnet18/best_resnet18.pth",
+      "version": "resnet18-riawelc-rs-epoch13",
+      "input_size": [
+        224,
+        224
+      ],
+      "channels": 3,
+      "color_mode": "RGB",
+      "scaling": "0_to_1_imagenet_norm",
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ],
+      "output_type": "logits",
+      "gradcam_target_layer": "layer4[-1].conv2"
+    },
+    "efficientnetb0": {
+      "framework": "tensorflow_keras",
+      "checkpoint_path": "classifier_efficientnetb0_v1.keras",
+      "version": "efficientnetb0-v1-riawelc-rs",
+      "input_size": [
+        227,
+        227
+      ],
+      "channels": 1,
+      "color_mode": "L",
+      "scaling": "0_to_255_float32_internal_rescaling",
+      "output_type": "softmax_probabilities",
+      "gradcam_target_layer": "top_activation"
+    },
+    "unet": {
+      "framework": "tensorflow_keras",
+      "checkpoint_path": "segmentation_unet_v2.keras",
+      "version": "unet-efficientnetb0-v2-weakly-supervised",
+      "input_size": [
+        224,
+        224
+      ],
+      "channels": 1,
+      "color_mode": "L",
+      "scaling": "0_to_255_float32_internal_rescaling",
+      "output_type": "sigmoid_foreground_probability_map",
+      "mask_threshold": 0.5,
+      "weak_supervision_note": "Trained on pseudo-masks derived from Grad-CAM; not expert pixel annotations."
+    }
+  },
+  "ingestion": {
+    "allowed_extensions": [
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".bmp",
+      ".tif",
+      ".tiff"
+    ],
+    "min_width": 64,
+    "min_height": 64,
+    "max_width": 4096,
+    "max_height": 4096,
+    "max_file_size_mb": 25
+  },
+  "calibration": {
+    "calibrated": true,
+    "fitted_on": "RIAWELC-RS validation (N=3,572)",
+    "resnet18_temperature": 1.863939,
+    "efficientnetb0_temperature": 1.67449
+  },
+  "quality_thresholds": {
+    "source": "RIAWELC-RS validation split (N=3,572) + validation degradation probe (N=240)",
+    "min_resolution": 112,
+    "blur_laplacian_var_poor": 7.31,
+    "blur_laplacian_var_acceptable": 18.97,
+    "contrast_std_poor": 2.71,
+    "contrast_std_acceptable": 5.26,
+    "noise_sigma_poor": 12.6,
+    "noise_sigma_acceptable": 3.0,
+    "brightness_mean_low": 54.49,
+    "brightness_mean_high": 240.0,
+    "clipping_fraction_poor": 0.247
+  },
+  "qgse": {
+    "source": "Selected on RIAWELC-RS validation split (N=3,572)",
+    "min_calibrated_confidence": 0.75,
+    "min_probability_margin": 0.2,
+    "max_predictive_entropy": 0.85,
+    "max_js_divergence": 0.2,
+    "defect_min_confidence": 0.6,
+    "unet_foreground_area_threshold": 0.02,
+    "unet_peak_prob_threshold": 0.65,
+    "require_model_agreement_for_auto_prediction": true
+  },
+  "runtime": {
+    "sequential_inference": true,
+    "storage_dir": "runtime_data",
+    "db_path": "runtime_data/weldsight_q.db",
+    "artifacts_dir": "runtime_data/inspections"
+  }
+}

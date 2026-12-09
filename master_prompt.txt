@@ -1,0 +1,683 @@
+# MASTER PROMPT — WeldSight-Q
+## Quality-Aware Multi-Model Radiographic Weld Inspection System
+
+### Your role
+
+Act as a Senior Computer Vision Research Scientist, Machine Learning Architect, Industrial NDT Specialist and Full-Stack AI Engineer.
+
+Your task is to design and implement a technically sound, research-oriented computer vision system called:
+
+**WeldSight-Q — Quality-Aware Multi-Model Radiographic Weld Inspection**
+
+The objective is to build an integrated industrial radiographic inspection assistant using exactly THREE core deep-learning models, supplemented by image-quality assessment, explainability, probability calibration and uncertainty-aware decision-making.
+
+This must be a coherent, reproducible project—not simply three models placed into one application.
+
+Prioritize correctness, working integration, measurable performance and clear research contributions.
+
+---
+
+# 1. Project background
+
+WeldSight-Q analyses industrial weld radiographic images (X-ray images) to identify potential internal welding defects.
+
+The four classification categories are:
+
+1. Crack
+2. Lack of Penetration
+3. No Defect
+4. Porosity
+
+The system should:
+- Classify radiographic weld images.
+- Highlight suspicious defect regions.
+- Assess input image quality.
+- Compare independent model predictions.
+- Explain model decisions.
+- Estimate prediction reliability.
+- Identify cases that require human inspection.
+- Generate structured inspection reports.
+
+This is a research and screening prototype. It is not a replacement for qualified NDT inspectors or applicable industrial acceptance standards.
+
+# 2. Dataset
+
+Use:
+
+**RIAWELC-RS — Corrected Radiographic Weld Defect Dataset**
+
+Repository:
+https://github.com/thfmn/riawelc-rs
+
+Release:
+https://github.com/thfmn/riawelc-rs/releases/tag/v1.0.0
+
+Published dataset distribution:
+
+| Split | Number of images |
+|---|---:|
+| Training | 15,663 |
+| Validation | 3,572 |
+| Testing | 2,729 |
+| Total | 21,964 |
+
+The corrected dataset removes duplicate image patches and separates images by their source radiograph.
+
+Important limitation: the official test set represents only six source radiographs. This substantially limits claims about broad generalization.
+
+Rules:
+- Preserve the official splits.
+- Never randomly repartition patches for final evaluation.
+- Do not use test images for hyperparameter tuning.
+- Record source-radiograph IDs when available.
+- Report limitations of the test population.
+
+# 3. STRICT MODEL SCOPE — EXACTLY THREE MODELS
+
+Do not add another neural network architecture to the core architecture.
+
+## MODEL 1 — ResNet18
+
+Framework: PyTorch.
+
+Existing artifact:
+`best_resnet18.pth`
+
+Status: Already trained through the WeldSight RIAWELC-RS training notebook.
+
+Responsibility:
+Four-class weld-defect classification.
+
+Classes:
+- Crack
+- Lack of Penetration
+- No Defect
+- Porosity
+
+Inspect the checkpoint before integration.
+
+Verify:
+- Input shape.
+- Class mapping.
+- Normalization.
+- Model architecture.
+- Checkpoint compatibility.
+- Inference outputs.
+
+Reuse the trained weights. Do not retrain unnecessarily.
+
+## MODEL 2 — EfficientNetB0
+
+Framework: TensorFlow/Keras.
+
+Existing artifact:
+`classifier_efficientnetb0_v1.keras`
+
+Status: Pretrained model supplied by the RIAWELC-RS repository.
+
+Responsibility:
+Independent four-class weld-defect classification.
+
+Inspect:
+- Input dimensions.
+- Pixel scaling and normalization.
+- Grayscale/RGB conversion.
+- Output shape.
+- Class ordering.
+- Softmax/logit behavior.
+- Model architecture.
+
+Do not assume preprocessing is identical to ResNet18.
+
+Reuse the pretrained model and evaluate it on the same official test split.
+
+Do not retrain unless a specific, justified experiment requires fine-tuning.
+
+## MODEL 3 — U-Net with EfficientNetB0 encoder
+
+Framework: TensorFlow/Keras.
+
+Existing artifact:
+`segmentation_unet_v2.keras`
+
+Status: Pretrained model supplied by the RIAWELC-RS repository.
+
+Responsibility:
+Defect-region segmentation and localization.
+
+Expected functions:
+- Generate segmentation probability maps.
+- Generate segmentation masks.
+- Overlay suspicious defect regions on the original X-ray.
+- Display original and segmented images together.
+- Provide per-pixel probabilities when supported by the model.
+
+Important limitations:
+- The released U-Net uses weakly supervised pseudo-masks derived from Grad-CAM.
+- These are not independently expert-annotated pixel-level defect masks.
+- Inspect the actual output classes and channels before integration.
+- Do not assume No Defect is a segmentation class.
+- Do not report segmentation accuracy against pseudo-labels as expert-verified localization accuracy.
+
+Reuse the existing model.
+
+---
+
+# 4. Existing model audit
+
+Before implementing anything, inspect all existing files and artifacts.
+
+Create an inventory:
+
+| Model | Framework | Input shape | Output shape | Class mapping | Preprocessing | Status |
+|---|---|---|---|---|---|---|
+
+Verify that all three models load and produce valid outputs.
+
+Run at least one test inference on each model.
+
+Compare model predictions against known labels.
+
+Identify missing dependencies or incompatibilities.
+
+Do not fabricate outputs when model loading fails.
+
+Pay particular attention to running PyTorch and TensorFlow models in the same backend environment.
+
+If there are memory conflicts, implement sequential inference and release intermediate GPU tensors appropriately.
+
+A modular single FastAPI backend is preferred initially. Do not introduce unnecessary microservices.
+
+# 5. Proposed complete architecture
+
+Design the system around the following independent but coordinated components.
+
+## MODULE A — Image ingestion
+
+Responsibilities:
+- Upload radiographic images.
+- Validate formats.
+- Validate dimensions.
+- Handle grayscale images.
+- Preserve original pixel data.
+- Assign inspection IDs.
+- Reject corrupted or unsupported images.
+
+The original input should always remain available for visualization and comparison.
+
+## MODULE B — Image-quality assessment
+
+Build a classical computer-vision quality-analysis module using OpenCV, NumPy and statistical image measurements.
+
+Evaluate:
+- Blur.
+- Contrast.
+- Brightness.
+- Exposure.
+- Noise.
+- Resolution.
+- Clipping and information loss.
+
+Potential techniques:
+- Laplacian variance.
+- Grayscale histogram statistics.
+- Contrast measures.
+- Noise estimation.
+- Image-dimension validation.
+
+Produce a quality vector:
+
+`Q = [blur, contrast, noise, brightness, resolution]`
+
+Classify images into:
+- Good.
+- Acceptable.
+- Poor.
+- Uncertain.
+
+Do not invent universal thresholds. Establish thresholds using validation data and controlled experiments.
+
+This is a supporting non-neural component, not a fourth deep-learning model.
+
+## MODULE C — Dual-model classification
+
+Run ResNet18 and EfficientNetB0 independently.
+
+For each model return:
+- Predicted class.
+- Class probability distribution.
+- Confidence.
+- Inference time.
+- Model version.
+
+Normalize outputs into a common class order:
+
+`[crack, lack_of_penetration, no_defect, porosity]`
+
+Do not average the predictions automatically.
+
+First evaluate:
+- Accuracy.
+- Macro precision.
+- Macro recall.
+- Macro F1.
+- Per-class recall.
+- Confusion matrix.
+- Calibration.
+- Model agreement.
+
+If model predictions disagree, record the disagreement as evidence.
+
+## MODULE D — U-Net segmentation
+
+Run the U-Net independently for defect localization.
+
+Show:
+- Original radiograph.
+- Segmentation output.
+- Overlay.
+- Segmentation probability map.
+
+Ensure that segmentation is not treated as an independent classification vote.
+
+If the U-Net's predicted mask conflicts with the classifiers, record the disagreement.
+
+Do not infer physical crack width, porosity diameter or real-world measurements without an appropriate calibration reference.
+
+## MODULE E — Explainability
+
+Use Grad-CAM or Grad-CAM++ for the ResNet18 and an appropriate equivalent explanation method for EfficientNetB0.
+
+Provide:
+- Class-specific heatmaps.
+- Heatmap overlays.
+- Predicted class.
+- Highlighted image regions.
+
+Keep explanations separate from U-Net segmentation.
+
+A Grad-CAM heatmap is not a ground-truth defect mask.
+
+# 6. Main proposed contribution: QGSE
+
+Develop:
+
+**Quality-Gated Selective Ensemble (QGSE)**
+
+This is the proposed differentiating component of WeldSight-Q.
+
+Its purpose is to decide whether the available evidence supports a displayed model prediction or whether the case should be sent for human review.
+
+Do not claim that the name or complete combination is novel without checking existing research.
+
+### Stage 1 — Image-quality evidence
+
+Evaluate image-quality vector Q.
+
+Flag poor or out-of-range images.
+
+### Stage 2 — Classifier evidence
+
+Collect predictions from:
+- ResNet18.
+- EfficientNetB0.
+
+Keep their probability vectors separate.
+
+### Stage 3 — Probability calibration
+
+Use temperature scaling or another properly justified method.
+
+Fit calibration parameters using validation data only.
+
+Measure:
+- Expected Calibration Error.
+- Brier score.
+- Negative log-likelihood.
+- Reliability diagrams.
+
+### Stage 4 — Model disagreement
+
+Investigate:
+- Predicted-class disagreement.
+- Predictive entropy.
+- Probability margin.
+- Jensen-Shannon divergence between model predictions.
+
+Determine whether disagreement can identify likely misclassifications.
+
+### Stage 5 — Segmentation consistency
+
+Compare the predicted class with the available U-Net segmentation output.
+
+Use this as supporting evidence, not as an automatic voting mechanism.
+
+### Stage 6 — Selective decision
+
+Design three output states.
+
+**PREDICTION**
+
+The image is within the acceptable quality range and calibrated model evidence satisfies the validated criteria.
+
+**POTENTIAL_DEFECT**
+
+A defect class is predicted and its evidence is displayed for inspection.
+
+**HUMAN_REVIEW**
+
+Poor quality, low confidence, strong disagreement or conflicting model evidence makes the automated prediction unsuitable for an unqualified result.
+
+Do not label these states as certified pass/fail weld acceptance.
+
+Thresholds must be selected using validation data, with a clear rationale.
+
+Do not use arbitrary ensemble weights.
+
+---
+
+# 7. Research question and hypotheses
+
+Primary research question:
+
+**Can a quality-aware and uncertainty-calibrated dual-classifier system with independent segmentation evidence improve the reliability of radiographic weld-defect screening under image-quality degradation?**
+
+Suggested hypotheses:
+
+H1: Model performance decreases under controlled image-quality degradation.
+
+H2: Image-quality indicators are associated with changes in model performance.
+
+H3: Calibrated probabilities improve reliability measurements compared with uncalibrated probabilities.
+
+H4: Dual-model disagreement can help identify potentially incorrect predictions.
+
+H5: A selective human-review policy can reduce errors among automatically accepted predictions while maintaining useful prediction coverage.
+
+These are hypotheses to test, not guaranteed outcomes.
+
+# 8. Experiments
+
+Design and execute the following experiments.
+
+| Experiment | Purpose | Metrics |
+|---|---|---|
+| E1 | ResNet18 baseline | Accuracy, macro F1, class recall |
+| E2 | EfficientNetB0 baseline | Accuracy, macro F1, class recall |
+| E3 | Dual-classifier comparison | Agreement, disagreement, macro F1 |
+| E4 | U-Net evaluation | Dice, IoU where valid annotations exist |
+| E5 | Image-quality robustness | Performance under degradation |
+| E6 | Calibration | ECE, Brier score, NLL |
+| E7 | Selective prediction | Risk-coverage curves, review rate |
+| E8 | QGSE ablation | Effect of each decision component |
+
+### Robustness experiments
+
+Create controlled versions of test images using:
+- Gaussian noise.
+- Gaussian blur.
+- Motion blur.
+- Reduced contrast.
+- Brightness variations.
+- Compression artifacts.
+
+Keep the original test set unchanged.
+
+Evaluate each degradation independently.
+
+Do not let augmented versions of the same radiograph enter different data splits.
+
+### External evaluation
+
+Investigate GDXray where compatible weld classes are accessible.
+
+Do not claim cross-dataset performance without establishing compatible labels and evaluation conditions.
+
+Report the small number of source radiographs in RIAWELC-RS.
+
+# 9. Backend architecture
+
+Use:
+- Python.
+- FastAPI.
+- PyTorch.
+- TensorFlow/Keras.
+- OpenCV.
+- NumPy.
+- Pydantic.
+
+Implement the following modules:
+
+- `ResNet18Adapter`
+- `EfficientNetAdapter`
+- `UNetSegmentationAdapter`
+- `ImageQualityAnalyzer`
+- `GradCAMExplainer`
+- `CalibrationManager`
+- `ModelDisagreementAnalyzer`
+- `SelectiveDecisionEngine`
+- `InspectionReportService`
+
+Maintain separate preprocessing pipelines for each model.
+
+Do not create unnecessary model training code if the existing checkpoints can be reused.
+
+# 10. API endpoints
+
+Design endpoints:
+
+- `POST /api/inspect`
+- `POST /api/inspect/batch`
+- `GET /api/inspection/{inspection_id}`
+- `GET /api/inspection/history`
+- `GET /api/models/status`
+- `GET /api/models/compare`
+- `GET /api/analytics/summary`
+
+Validate file formats, image size, processing errors and model availability.
+
+Use consistent response schemas.
+
+# 11. Frontend architecture
+
+Create a professional industrial inspection dashboard.
+
+Required pages:
+
+1. Overview Dashboard.
+2. New X-ray Inspection.
+3. Detailed Inspection Results.
+4. Model Comparison.
+5. Image Quality and Uncertainty.
+6. Inspection History.
+7. Model Performance and Research Analytics.
+
+The inspection result must show:
+- Original X-ray.
+- ResNet18 prediction.
+- EfficientNetB0 prediction.
+- Combined decision.
+- Model disagreement.
+- Image-quality assessment.
+- U-Net mask.
+- Grad-CAM explanation.
+- Human-review reason.
+- Exportable report.
+
+Use an industrial, clean interface with high information density and clear visual hierarchy.
+
+Avoid presenting unsupported metrics or simulated predictions as real results.
+
+# 12. Database and audit trail
+
+Use SQLite initially unless PostgreSQL is justified.
+
+Store:
+- Inspection ID.
+- Image metadata.
+- Model versions.
+- Individual model predictions.
+- Segmentation availability.
+- Quality measurements.
+- Calibration information.
+- Selective decision.
+- Human-review status.
+- Timestamp.
+
+Preserve a record of the evidence used in each decision.
+
+# 13. Project folder structure
+
+Propose a maintainable structure similar to:
+
+```text
+WeldSight-Q/
+│
+├── backend/
+│   ├── api/
+│   ├── adapters/
+│   ├── preprocessing/
+│   ├── quality/
+│   ├── explainability/
+│   ├── calibration/
+│   ├── decision_engine/
+│   ├── reporting/
+│   ├── database/
+│   └── tests/
+│
+├── frontend/
+│
+├── models/
+│   ├── resnet18/
+│   ├── efficientnetb0/
+│   └── unet/
+│
+├── experiments/
+│   ├── baseline/
+│   ├── robustness/
+│   ├── calibration/
+│   └── selective_prediction/
+│
+├── notebooks/
+├── reports/
+├── configs/
+├── requirements.txt
+└── README.md
+```
+
+Adapt it according to the existing repository rather than blindly moving existing files.
+
+# 14. Engineering and scientific requirements
+
+1. Exactly three core deep-learning models.
+2. No MobileNetV3 in the final architecture.
+3. No PatchCore or autoencoder in the final architecture.
+4. No additional Transformer or CNN architecture without explicit approval.
+5. Never overwrite existing trained checkpoints.
+6. Never assume class order.
+7. Validate each model's actual input/output contracts.
+8. Never use test data for calibration or threshold tuning.
+9. Never invent results.
+10. Never use pseudo-mask IoU as proof of expert-verified segmentation.
+11. Never claim industrial certification.
+12. Keep image preprocessing model-specific.
+13. Include CPU fallback where feasible.
+14. Handle model-loading and inference failures.
+15. Include smoke tests and integration tests.
+16. Store configuration and model versions.
+17. Keep the original radiograph available.
+18. Document every limitation.
+
+Hardware:
+- NVIDIA RTX 3050 4 GB VRAM.
+- Kaggle GPU T4.
+
+Avoid unnecessary retraining. Sequential inference is acceptable and may be preferable for GPU memory management.
+
+# 15. Implementation priorities
+
+Build the system in three phases.
+
+## Phase 1 — Working integrated system
+
+Mandatory:
+- Audit all three model files.
+- Load ResNet18.
+- Load EfficientNetB0.
+- Load U-Net.
+- Verify preprocessing and class mapping.
+- Build independent inference adapters.
+- Build image-quality analysis.
+- Add Grad-CAM.
+- Add U-Net segmentation visualization.
+- Produce an integrated inspection report.
+- Build a basic but functional dashboard.
+- Run smoke and integration tests.
+
+## Phase 2 — Research contribution
+
+- Probability calibration.
+- Dual-model disagreement analysis.
+- QGSE decision logic.
+- Human-review mechanism.
+- Controlled degradation tests.
+- Risk-coverage evaluation.
+- Ablation studies.
+
+## Phase 3 — Documentation and validation
+
+Produce:
+- Architecture documentation.
+- Research contribution statement.
+- Model comparison table.
+- Experimental results.
+- Limitations.
+- API documentation.
+- Setup instructions.
+- Final demonstration workflow.
+
+Do not claim an unfinished phase is completed.
+
+# 16. Final deliverables
+
+Produce:
+
+1. Existing asset audit.
+2. Final architecture diagrams.
+3. Complete model interaction diagram.
+4. Mermaid decision flowchart.
+5. Model responsibility matrix.
+6. Folder structure.
+7. Backend implementation.
+8. Frontend implementation.
+9. Database schema.
+10. Experimentation methodology.
+11. Evaluation report.
+12. Installation and execution guide.
+13. Final project documentation.
+
+For every component, distinguish:
+- Existing and verified.
+- Newly implemented and tested.
+- Implemented but not fully evaluated.
+- Proposed future work.
+
+---
+
+# FINAL INSTRUCTION
+
+Do not add more models.
+
+The architecture must use precisely these three core models:
+
+1. ResNet18 — classification.
+2. EfficientNetB0 — classification.
+3. U-Net with EfficientNetB0 encoder — segmentation.
+
+The central contribution should be the **Quality-Gated Selective Ensemble**, supported by image-quality assessment, probability calibration, classifier disagreement analysis and transparent human-review routing.
+
+Do not simply combine their predictions. Give every model a clearly defined responsibility.
+
+Build the smallest complete system that is technically sound, explainable, reproducible and scientifically defensible.
+
+The goal is not to maximize the number of features or neural networks. The goal is to demonstrate that WeldSight-Q can produce more reliable and transparent inspection evidence than a standalone classifier, with honest experimental validation.

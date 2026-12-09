@@ -1,0 +1,270 @@
+{
+  "n_val": 3572,
+  "n_test": 2729,
+  "resnet18": {
+    "accuracy": 0.79993,
+    "balanced_accuracy": 0.75633,
+    "macro_precision": 0.7662,
+    "macro_recall": 0.75633,
+    "macro_f1": 0.73841,
+    "weighted_precision": 0.82117,
+    "weighted_recall": 0.79993,
+    "weighted_f1": 0.79194,
+    "per_class": {
+      "crack": {
+        "precision": 0.43262,
+        "recall": 0.69005,
+        "f1": 0.53182,
+        "support": 442
+      },
+      "lack_of_penetration": {
+        "precision": 0.70134,
+        "recall": 0.34319,
+        "f1": 0.46086,
+        "support": 609
+      },
+      "no_defect": {
+        "precision": 0.96092,
+        "recall": 1.0,
+        "f1": 0.98007,
+        "support": 541
+      },
+      "porosity": {
+        "precision": 0.96991,
+        "recall": 0.99208,
+        "f1": 0.98087,
+        "support": 1137
+      }
+    },
+    "confusion_matrix": [
+      [
+        305,
+        82,
+        20,
+        35
+      ],
+      [
+        400,
+        209,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        541,
+        0
+      ],
+      [
+        0,
+        7,
+        2,
+        1128
+      ]
+    ]
+  },
+  "efficientnetb0": {
+    "accuracy": 0.81861,
+    "balanced_accuracy": 0.78247,
+    "macro_precision": 0.80029,
+    "macro_recall": 0.78247,
+    "macro_f1": 0.76349,
+    "weighted_precision": 0.85055,
+    "weighted_recall": 0.81861,
+    "weighted_f1": 0.81219,
+    "per_class": {
+      "crack": {
+        "precision": 0.46649,
+        "recall": 0.78733,
+        "f1": 0.58586,
+        "support": 442
+      },
+      "lack_of_penetration": {
+        "precision": 0.76289,
+        "recall": 0.36453,
+        "f1": 0.49333,
+        "support": 609
+      },
+      "no_defect": {
+        "precision": 0.99252,
+        "recall": 0.98152,
+        "f1": 0.98699,
+        "support": 541
+      },
+      "porosity": {
+        "precision": 0.97926,
+        "recall": 0.99648,
+        "f1": 0.98779,
+        "support": 1137
+      }
+    },
+    "confusion_matrix": [
+      [
+        348,
+        68,
+        2,
+        24
+      ],
+      [
+        387,
+        222,
+        0,
+        0
+      ],
+      [
+        10,
+        0,
+        531,
+        0
+      ],
+      [
+        1,
+        1,
+        2,
+        1133
+      ]
+    ]
+  },
+  "dual_consensus": {
+    "accuracy": 0.82997,
+    "balanced_accuracy": 0.79738,
+    "macro_precision": 0.81874,
+    "macro_recall": 0.79738,
+    "macro_f1": 0.77675,
+    "weighted_precision": 0.86513,
+    "weighted_recall": 0.82997,
+    "weighted_f1": 0.8221,
+    "per_class": {
+      "crack": {
+        "precision": 0.48714,
+        "recall": 0.81448,
+        "f1": 0.60965,
+        "support": 442
+      },
+      "lack_of_penetration": {
+        "precision": 0.82734,
+        "recall": 0.37767,
+        "f1": 0.5186,
+        "support": 609
+      },
+      "no_defect": {
+        "precision": 0.98543,
+        "recall": 1.0,
+        "f1": 0.99266,
+        "support": 541
+      },
+      "porosity": {
+        "precision": 0.97506,
+        "recall": 0.99736,
+        "f1": 0.98609,
+        "support": 1137
+      }
+    },
+    "confusion_matrix": [
+      [
+        360,
+        46,
+        7,
+        29
+      ],
+      [
+        379,
+        230,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        541,
+        0
+      ],
+      [
+        0,
+        2,
+        1,
+        1134
+      ]
+    ]
+  },
+  "agreement_analysis": {
+    "agreement_rate": 0.89886,
+    "agree_count": 2453,
+    "disagree_count": 276,
+    "agree_error_rate": 0.1545,
+    "disagree_error_rate": 0.30797,
+    "mean_jsd_correct": 0.04919,
+    "mean_jsd_incorrect": 0.09196
+  },
+  "per_source_radiograph": [
+    {
+      "source_radiograph": "RRT-22R",
+      "n_patches": 566,
+      "resnet18_accuracy": 0.9205,
+      "efficientnetb0_accuracy": 0.8551,
+      "consensus_accuracy": 0.9152
+    },
+    {
+      "source_radiograph": "RRT-29R",
+      "n_patches": 265,
+      "resnet18_accuracy": 0.7962,
+      "efficientnetb0_accuracy": 0.917,
+      "consensus_accuracy": 0.8906
+    },
+    {
+      "source_radiograph": "RRT-30R",
+      "n_patches": 591,
+      "resnet18_accuracy": 0.3993,
+      "efficientnetb0_accuracy": 0.4839,
+      "consensus_accuracy": 0.4399
+    },
+    {
+      "source_radiograph": "RRT-42R",
+      "n_patches": 776,
+      "resnet18_accuracy": 0.9729,
+      "efficientnetb0_accuracy": 0.9162,
+      "consensus_accuracy": 0.9665
+    },
+    {
+      "source_radiograph": "RRT-90R",
+      "n_patches": 374,
+      "resnet18_accuracy": 0.8102,
+      "efficientnetb0_accuracy": 0.9439,
+      "consensus_accuracy": 0.9198
+    },
+    {
+      "source_radiograph": "RRT-98R",
+      "n_patches": 157,
+      "resnet18_accuracy": 1.0,
+      "efficientnetb0_accuracy": 1.0,
+      "consensus_accuracy": 1.0
+    }
+  ],
+  "unet_e4_analysis": {
+    "limitation": "RIAWELC-RS provides no expert pixel-level defect annotations; Dice/IoU against pseudo-masks is intentionally omitted.",
+    "defect_vs_nodefect_peak_auroc": 0.99271,
+    "defect_vs_nodefect_area_auroc": 0.98165,
+    "per_class": {
+      "crack": {
+        "mean_fg_area": 0.18711,
+        "mean_peak_prob": 0.99378,
+        "mean_p95_prob": 0.92647
+      },
+      "lack_of_penetration": {
+        "mean_fg_area": 0.21737,
+        "mean_peak_prob": 0.99937,
+        "mean_p95_prob": 0.99135
+      },
+      "no_defect": {
+        "mean_fg_area": 0.01202,
+        "mean_peak_prob": 0.74429,
+        "mean_p95_prob": 0.11079
+      },
+      "porosity": {
+        "mean_fg_area": 0.07664,
+        "mean_peak_prob": 0.99931,
+        "mean_p95_prob": 0.72841
+      }
+    }
+  }
+}

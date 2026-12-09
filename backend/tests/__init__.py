@@ -1,0 +1,1 @@
+"""WeldSight-Q test suite."""

@@ -1,0 +1,21 @@
+# Python & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Runtime inspection artifacts & SQLite DB
+runtime_data/
+
+# Large dataset archive & intermediate experiment caches
+riawelc-rs-dataset.zip
+weldsight_training_artifacts.zip
+experiments/baseline/cache/
+experiments/robustness/cache/
+
+# OS / IDE
+.DS_Store
+Thumbs.db

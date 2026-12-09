@@ -1,0 +1,28 @@
+{
+  "architecture": "ResNet18",
+  "dataset": "RIAWELC-RS v1.0.0",
+  "classes": [
+    "crack",
+    "lack_of_penetration",
+    "no_defect",
+    "porosity"
+  ],
+  "image_size": 224,
+  "batch_size": 16,
+  "head_epochs": 2,
+  "finetune_epochs": 12,
+  "pretrained": true,
+  "seed": 42,
+  "best_epoch": 13,
+  "best_val_macro_f1": 0.9756719495055721,
+  "test_metrics": {
+    "accuracy": 0.8002931476731403,
+    "balanced_accuracy": 0.7565486847860929,
+    "macro_precision": 0.7667956780255926,
+    "macro_recall": 0.7565486847860929,
+    "macro_f1": 0.7386439336882542,
+    "weighted_precision": 0.8217101317940194,
+    "weighted_recall": 0.8002931476731403,
+    "weighted_f1": 0.7922353911387423
+  }
+}

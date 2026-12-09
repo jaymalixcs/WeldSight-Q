@@ -1,0 +1,15 @@
+{
+  "name": "EfficientNetB0 Weld Defect Classifier",
+  "artifact_path": "classifier_efficientnetb0_v1.keras",
+  "framework": "TensorFlow 2.21 / Keras 3",
+  "keras_saved_version": "3.13.2",
+  "date_saved": "2026-02-17@02:15:29",
+  "input_shape": [null, 227, 227, 1],
+  "output_shape": [null, 4],
+  "preprocessing": "Grayscale float32 in [0.0, 255.0], resized to 227x227x1. Internal grayscale_to_rgb Conv2D + EfficientNetB0 Rescaling(1/255) & Normalization.",
+  "class_mapping": ["crack", "lack_of_penetration", "no_defect", "porosity"],
+  "verified_on_100_val_samples": {
+    "accuracy_0_255": 0.96,
+    "accuracy_0_1": 0.25
+  }
+}
