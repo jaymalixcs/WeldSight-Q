@@ -41,12 +41,12 @@ export function gateTagClass(status) {
   return "tag-neutral";
 }
 
-export function PageHeader({ title, subtitle, actionsHtml = "" }) {
+export function PageHeader({ title, titleHtml = null, subtitle, subtitleHtml = null, actionsHtml = "" }) {
   return `
     <header class="page-header">
       <div>
-        <h1 class="page-title">${esc(title)}</h1>
-        ${subtitle ? `<p class="page-subtitle">${esc(subtitle)}</p>` : ""}
+        <h1 class="page-title">${titleHtml ?? esc(title)}</h1>
+        ${subtitleHtml || subtitle ? `<p class="page-subtitle">${subtitleHtml ?? esc(subtitle)}</p>` : ""}
       </div>
       <div class="page-header-actions">${actionsHtml}</div>
     </header>
@@ -88,15 +88,51 @@ export function PatchDomainBanner({ configData = null, patchContract = "" }) {
   `;
 }
 
+export function LabScopeNotice({ configData = null, patchContract = "" }) {
+  const ing = configData?.ingestion || {};
+  const minW = ing.min_width ?? 64;
+  const minH = ing.min_height ?? 64;
+  const maxW = ing.max_width ?? 512;
+  const maxH = ing.max_height ?? 512;
+  const maxMb = ing.max_file_size_mb ?? 10;
+  const contractText =
+    patchContract ||
+    ing.patch_contract ||
+    "Patch-level radiographic inspection only; full-radiograph inspection has not been validated.";
+  return `
+    <details class="lab-scope-notice">
+      <summary>
+        <span class="scope-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5h16v13H4zM8 9h8M8 12h5M8 15h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="scope-summary-copy">
+          <strong>Patch-level radiographic scope</strong>
+          <span>Research screening only · Not certified NDT</span>
+        </span>
+        <span class="scope-pills">
+          <span class="scope-pill">PNG</span><span class="scope-pill">JPG</span><span class="scope-pill">BMP</span><span class="scope-pill">TIF</span>
+          <span class="scope-pill mono">${minW}–${maxW} px</span><span class="scope-pill mono">≤${maxMb} MB</span>
+        </span>
+        <span class="scope-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="scope-detail-grid">
+        <p><strong>Domain:</strong> ${esc(contractText)} Supported patch dimensions are ${minW}×${minH} to ${maxW}×${maxH} pixels.</p>
+        <p><strong>Screening notice:</strong> Automated <span class="mono">PREDICTION</span>, <span class="mono">POTENTIAL_DEFECT</span>, and <span class="mono">HUMAN_REVIEW</span> outputs are research indicators only—not certified NDT pass/fail or weld-acceptance decisions.</p>
+      </div>
+    </details>
+  `;
+}
+
 export function SystemStatus({ modelsStatus }) {
   if (!modelsStatus) {
-    return `<span class="system-status-pill"><span class="status-dot warn"></span><span>Connecting to backend</span></span>`;
+    return `<span class="system-status-pill is-warning"><span class="status-dot warn"></span><span>Connecting to backend</span></span>`;
   }
   const models = modelsStatus.models || [];
   const loaded = models.filter((m) => m.loaded).length;
   const cls = loaded === 3 ? "ok" : loaded > 0 ? "warn" : "err";
+  const stateClass = loaded === 3 ? "is-ready" : loaded > 0 ? "is-warning" : "is-error";
   const label = loaded === 3 ? "3/3 Models Ready" : `${loaded}/3 Models Loaded`;
-  return `<span class="system-status-pill"><span class="status-dot ${cls}"></span><span>${esc(label)}</span></span>`;
+  return `<span class="system-status-pill ${stateClass}"><span class="status-dot ${cls}"></span><span>${esc(label)}</span></span>`;
 }
 
 export function MetricStrip({ items }) {
@@ -105,11 +141,60 @@ export function MetricStrip({ items }) {
       ${items.map((it) => `
         <div class="metric-strip-item">
           <span class="metric-label">${esc(it.label)}</span>
-          <span class="metric-value">${esc(it.value)}</span>
+          <span class="metric-value">${it.countValues
+            ? it.countValues.map((part, index) => {
+              const valid = part.value !== null && part.value !== undefined && Number.isFinite(Number(part.value));
+              const digits = part.digits ?? 2;
+              return `${index ? '<span class="metric-divider"> / </span>' : ""}${valid
+                ? `<span data-count-up data-count-target="${Number(part.value)}" data-count-digits="${digits}">${Number(part.value).toFixed(digits)}</span>`
+                : "<span>—</span>"}`;
+            }).join("")
+            : it.countUp !== undefined
+              ? `<span data-count-up data-count-target="${Number(it.countUp) || 0}" data-count-digits="0">0</span>`
+              : esc(it.value)}</span>
           ${it.meta ? `<span class="metric-meta">${esc(it.meta)}</span>` : ""}
         </div>
       `).join("")}
     </div>
+  `;
+}
+
+export function animateMetricCounters(root) {
+  root.querySelectorAll("[data-count-up]").forEach((el) => {
+    const target = Number(el.dataset.countTarget);
+    const digits = Number(el.dataset.countDigits) || 0;
+    if (!Number.isFinite(target)) return;
+    if (document.documentElement.classList.contains("reduced-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.textContent = target.toFixed(digits);
+      return;
+    }
+    const start = performance.now();
+    const duration = 720;
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 4);
+      el.textContent = (target * eased).toFixed(digits);
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+export function DistributionBar({ items, colors }) {
+  const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.value) || 0), 0);
+  return `
+    <div class="distribution-track" role="img" aria-label="${esc(items.map((item) => `${item.label}: ${item.value}`).join(", "))}">
+      ${items.map((item) => {
+        const value = Math.max(0, Number(item.value) || 0);
+        const width = total ? (value / total) * 100 : 0;
+        return `<span class="distribution-segment ${esc(colors[item.key] || "unavailable")}" style="width:${width.toFixed(2)}%" title="${esc(item.label)}: ${value} (${total ? ((value / total) * 100).toFixed(1) : "0.0"}%)"></span>`;
+      }).join("")}
+    </div>
+    <div class="distribution-legend">${items.map((item) => `
+      <span class="distribution-legend-item" title="${esc(item.label)}: ${Math.max(0, Number(item.value) || 0)}">
+        <i class="distribution-swatch ${esc(colors[item.key] || "unavailable")}"></i>${esc(item.label)} <b class="mono">${Math.max(0, Number(item.value) || 0)}</b>
+      </span>
+    `).join("")}</div>
   `;
 }
 
@@ -125,7 +210,7 @@ export function EmptyState({ title, message, actionHtml = "" }) {
 
 export function LoadingState({ rows = 3 }) {
   return `
-    <div class="surface-card">
+    <div class="surface-card loading-state" aria-busy="true">
       ${Array.from({ length: rows }, (_, i) => `<div class="skeleton-line" style="width:${92 - i * 14}%"></div>`).join("")}
     </div>
   `;
@@ -303,6 +388,9 @@ export function GateMatrixPanel({ qgse, quality, disagreement, stability, domain
     segmentation: !segmentation || !segmentation.available ? "UNAVAILABLE" : qgse.segmentation_consistency === "conflicting" ? "NOT EVALUATED" : "PASSED",
   };
   const gates = hasExplicit ? g : fallback;
+  const perClassDeltas = Object.entries(stability?.per_class_prob_deltas || {})
+    .map(([cls, delta]) => `${prettyClass(cls)}: mean=${fmtNum(delta?.mean_delta, 4)}, max_abs=${fmtNum(delta?.max_abs_delta, 4)}`)
+    .join("; ");
 
   const rows = [
     {
@@ -319,6 +407,7 @@ export function GateMatrixPanel({ qgse, quality, disagreement, stability, domain
       name: "3. Confidence & Margin",
       status: gates.confidence || "UNAVAILABLE",
       detail: `conf=${pct(disagreement.max_mean_confidence, 1)} | margin=${fmtNum(disagreement.probability_margin, 3)} | H=${fmtNum(disagreement.mean_predictive_entropy, 3)}`,
+      evidence: `ResNet18 z-score=${fmtNum(domainShift?.resnet18_z_score, 3)} | EfficientNetB0 z-score=${fmtNum(domainShift?.efficientnetb0_z_score, 3)}`,
     },
     {
       name: "4. Dual-Model Agreement",
@@ -331,6 +420,9 @@ export function GateMatrixPanel({ qgse, quality, disagreement, stability, domain
       detail: stability?.available
         ? `${stability.stability_label} | flip=${pct(stability.label_flip_rate, 0)} (${stability.label_flip_count}/${stability.num_perturbations}) | JSD=${fmtNum(stability.mean_jsd_from_original, 4)}`
         : "Perturbation check skipped or unavailable",
+      evidence: stability?.available
+        ? `${stability.instability_reason || "No instability explanation reported."}${stability.perturbations?.length ? ` Flip details: ${stability.perturbations.filter((p) => p.flipped).map((p) => `${p.perturbation} (${p.consensus_class || "class changed"})`).join(", ") || "no label flips"}.` : ""} Per-class probability deltas: ${perClassDeltas || "unavailable"}.`
+        : "No perturbation details available.",
     },
     {
       name: "6. Patch Domain-Shift Risk",
@@ -343,8 +435,9 @@ export function GateMatrixPanel({ qgse, quality, disagreement, stability, domain
       name: "7. U-Net Visual Pseudo-Mask",
       status: gates.segmentation || "UNAVAILABLE",
       detail: segmentation?.available
-        ? `${qgse.segmentation_consistency} | area=${pct(segmentation.foreground_area_fraction, 1)} | peak=${fmtNum(segmentation.peak_probability, 2)} (${qgse.segmentation_hard_gate_enabled ? "gating" : "non-gating visual only"})`
+        ? `${qgse.segmentation_consistency} | area=${pct(segmentation.foreground_area_fraction, 1)} | peak=${fmtNum(segmentation.peak_probability, 2)} (supporting weakly supervised visual evidence; non-gating)`
         : "Weakly supervised U-Net visual mask unavailable or skipped",
+      evidence: `Hard-gate configuration: ${qgse.segmentation_hard_gate_enabled ? "enabled" : "disabled"}. U-Net output is weakly supervised supporting visual evidence, not expert ground truth.`,
     },
   ];
 
@@ -358,13 +451,17 @@ export function GateMatrixPanel({ qgse, quality, disagreement, stability, domain
       </div>
       <div class="gate-matrix-grid">
         ${rows.map((row) => `
-          <div class="gate-item">
-            <div class="gate-item-top">
-              <span class="gate-item-name">${esc(row.name)}</span>
-              <span class="tag ${gateTagClass(row.status)}">${esc(row.status)}</span>
-            </div>
+          <details class="gate-item">
+            <summary class="gate-item-summary">
+              <span class="gate-item-top">
+                <span class="gate-item-name">${esc(row.name)}</span>
+                <span class="tag ${gateTagClass(row.status)}">${esc(row.status)}</span>
+              </span>
+              <span class="gate-evidence-toggle">Inspect gate evidence</span>
+            </summary>
             <div class="gate-item-detail">${esc(row.detail)}</div>
-          </div>
+            ${row.evidence ? `<div class="gate-evidence-detail">${esc(row.evidence)}</div>` : ""}
+          </details>
         `).join("")}
       </div>
     </div>
@@ -448,7 +545,7 @@ export function ModelDisagreementPanel({ disagreement, segmentation, qgse }) {
       <div class="card-header" style="margin-bottom:10px;">
         <div>
           <h3 class="card-title">Model Disagreement &amp; U-Net Visual Pseudo-Mask</h3>
-          <p class="card-desc">Classifier uncertainty metrics + supporting U-Net spatial summary (${qgse.segmentation_hard_gate_enabled ? "hard gate ON" : "non-gating visual evidence"})</p>
+          <p class="card-desc">Classifier uncertainty metrics + weakly supervised U-Net supporting visual evidence (non-gating).</p>
         </div>
         <span class="tag ${disagreement.models_agree ? "tag-ok" : "tag-HUMAN_REVIEW"}">${disagreement.models_agree ? "Agree" : "Disagree"} (${esc(disagreement.disagreement_level)})</span>
       </div>

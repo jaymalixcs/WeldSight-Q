@@ -5,19 +5,20 @@ import {
 } from "/static/charts.js";
 import {
   AuditTimeline,
+  animateMetricCounters,
   CANONICAL_CLASSES,
+  DistributionBar,
   DomainShiftPanel,
   EmptyState,
   ErrorState,
   GateMatrixPanel,
   InspectionTable,
+  LabScopeNotice,
   LoadingState,
   MetricStrip,
   ModelDisagreementPanel,
   ModelPredictionPanel,
-  NonCertificationNotice,
   PageHeader,
-  PatchDomainBanner,
   PredictionStabilityPanel,
   QGSEDecisionPanel,
   QualityAssessmentPanel,
@@ -66,6 +67,8 @@ const state = {
   modelsStatus: null,
   compareData: null,
   analyticsData: null,
+  analyticsRefreshing: false,
+  animateTelemetry: false,
   configData: null,
   settings: loadSettings(),
 
@@ -100,6 +103,7 @@ const state = {
   viewerDrag: { active: false, sx: 0, sy: 0, ox: 0, oy: 0 },
   performanceTab: "test", // test | validation | live
 };
+let entranceObserver = null;
 
 state.optGradcam = state.settings.defaultGradcam;
 state.optSegmentation = state.settings.defaultSegmentation;
@@ -124,10 +128,24 @@ async function apiFetch(url, opts = {}) {
 }
 
 function updateSidebarNav() {
+  const activeRoute = state.route === "detail" ? state.previousRoute : state.route;
+  const nav = document.getElementById("sidebarNav");
+  let activeButton = null;
   document.querySelectorAll("#sidebarNav .nav-item").forEach((btn) => {
-    const activeRoute = state.route === "detail" ? state.previousRoute : state.route;
-    btn.classList.toggle("active", btn.dataset.route === activeRoute);
+    const active = btn.dataset.route === activeRoute;
+    btn.classList.toggle("active", active);
+    if (active) {
+      activeButton = btn;
+      btn.setAttribute("aria-current", "page");
+    } else {
+      btn.removeAttribute("aria-current");
+    }
   });
+  const indicator = nav?.querySelector(".nav-active-indicator");
+  if (indicator && activeButton) {
+    indicator.style.height = `${activeButton.offsetHeight}px`;
+    indicator.style.transform = `translateY(${activeButton.offsetTop}px)`;
+  }
   const sideStatus = document.getElementById("sidebarSystemStatus");
   if (sideStatus) sideStatus.innerHTML = SystemStatus({ modelsStatus: state.modelsStatus });
 }
@@ -168,6 +186,7 @@ async function fetchHistoryFor(target, filters) {
 
 async function refreshAll() {
   state.loading = true;
+  state.analyticsRefreshing = true;
   render();
   await fetchCoreState();
   if (!state.backendError) {
@@ -181,6 +200,8 @@ async function refreshAll() {
     }
   }
   state.loading = false;
+  state.analyticsRefreshing = false;
+  state.animateTelemetry = true;
   render();
 }
 
@@ -322,7 +343,7 @@ async function runQueuedInspections() {
   if (!runnable.length || state.uploading) return;
 
   state.uploading = true;
-  state.uploadProgress = 5;
+  state.uploadProgress = 0;
   render();
 
   let lastOkId = null;
@@ -333,7 +354,7 @@ async function runQueuedInspections() {
     const item = runnable[i];
     item.status = "processing";
     item.error = null;
-    state.uploadProgress = Math.round(((i + 0.3) / runnable.length) * 100);
+    state.uploadProgress = Math.round((i / runnable.length) * 100);
     render();
 
     try {
@@ -388,12 +409,12 @@ function renderLiveTelemetryBlock(live, loadedModels) {
 
   if (total === 0) {
     return `
-      <div>
+      <div class="${state.analyticsRefreshing ? "telemetry-refreshing" : ""}">
         <div class="card-desc" style="margin-bottom:6px; font-weight:500;">Live Operational Telemetry</div>
         ${MetricStrip({
           items: [
-            { label: "Inspections Performed", value: "0", meta: "SQLite audit table empty" },
-            { label: "Pending Human Reviews", value: "0", meta: "No live records yet" },
+            { label: "Inspections Performed", value: "0", countUp: 0, meta: "SQLite audit table empty" },
+            { label: "Pending Human Reviews", value: "0", countUp: 0, meta: "No live records yet" },
             { label: "Model Availability", value: `${loadedModels} / 3 Ready`, meta: "ResNet18, EfficientNetB0, U-Net" },
             { label: "Recent Activity", value: "—", meta: "Awaiting first patch upload" },
           ],
@@ -411,47 +432,46 @@ function renderLiveTelemetryBlock(live, loadedModels) {
   const classRates = live.class_review_rates || {};
   const stabCounts = live.stability_counts || {};
   const dsCounts = live.domain_shift_counts || {};
+  const stabilityItems = ["stable", "moderate", "unstable", "not_evaluated", "unavailable"].map((key) => ({ key, label: key, value: stabCounts[key] || 0 }));
+  const shiftItems = ["low", "moderate", "high", "not_evaluated", "unavailable"].map((key) => ({
+    key,
+    label: key === "not_evaluated" || key === "unavailable" ? key : `${key}_shift`,
+    value: dsCounts[key] ?? dsCounts[`${key}_shift`] ?? 0,
+  }));
+  const distributionColors = { stable: "success", unstable: "warning", low: "success", moderate: "warning", high: "danger", not_evaluated: "unavailable", unavailable: "unavailable" };
 
   return `
-    <div>
+    <div class="${state.analyticsRefreshing ? "telemetry-refreshing" : ""}">
       <div class="card-desc" style="margin-bottom:6px; font-weight:500;">Live Operational Telemetry (N=${total})</div>
       ${MetricStrip({
         items: [
-          { label: "Inspections Performed", value: String(total), meta: `Agree ${pct(live.agreement_rate, 1)} | Last ${lastActivity}` },
-          { label: "Pending Human Reviews", value: String(live.pending_reviews ?? 0), meta: `Review rate ${pct(live.human_review_rate, 1)}` },
-          { label: "Mean Stability / Shift", value: `${fmtNum(live.mean_stability_score, 2)} / ${fmtNum(live.mean_domain_shift_score, 2)}`, meta: "Perturbation score / Patch Z" },
+          { label: "Inspections Performed", value: String(total), countUp: total, meta: `Agree ${pct(live.agreement_rate, 1)} | Last ${lastActivity}` },
+          { label: "Pending Human Reviews", value: String(live.pending_reviews ?? 0), countUp: live.pending_reviews ?? 0, meta: `Review rate ${pct(live.human_review_rate, 1)}` },
+          { label: "Mean Stability / Shift", value: "", countValues: [{ value: live.mean_stability_score }, { value: live.mean_domain_shift_score }], meta: "Perturbation score / Patch Z" },
           { label: "Model Availability", value: `${loadedModels} / 3 Ready`, meta: "ResNet18, EfficientNetB0, U-Net" },
         ],
       })}
       <div class="grid-3" style="margin-top:10px; gap:10px;">
         <div class="surface-card" style="padding:12px 14px;">
           <div class="metric-label" style="margin-bottom:6px;">Class-Specific Review Rates</div>
-          ${Object.keys(classRates).length ? `
-            <div class="mono" style="font-size:11.5px; display:flex; flex-direction:column; gap:3px;">
-              ${Object.entries(classRates).map(([cls, info]) => `
-                <div style="display:flex; justify-content:space-between; gap:8px;">
-                  <span>${esc(cls)}</span>
-                  <span>${info.human_review_count}/${info.total} (${pct(info.human_review_rate, 0)})</span>
-                </div>
-              `).join("")}
-            </div>
-          ` : `<div class="card-desc">No class telemetry yet.</div>`}
+          <div class="class-rate-list">
+            ${CANONICAL_CLASSES.map((cls) => {
+              const info = classRates[cls] || {};
+              const rate = Math.min(1, Math.max(0, Number(info.human_review_rate) || 0));
+              return `<div class="class-rate-row">
+                <div class="class-rate-label"><span>${esc(cls)}</span><span class="mono">${info.human_review_count ?? 0}/${info.total ?? 0} · ${pct(info.human_review_rate, 0)}</span></div>
+                <div class="class-rate-track"><span style="width:${(rate * 100).toFixed(1)}%"></span></div>
+              </div>`;
+            }).join("")}
+          </div>
         </div>
         <div class="surface-card" style="padding:12px 14px;">
           <div class="metric-label" style="margin-bottom:6px;">Live Stability Distribution</div>
-          ${Object.keys(stabCounts).length ? `
-            <div class="mono" style="font-size:11.5px; display:flex; flex-direction:column; gap:3px;">
-              ${Object.entries(stabCounts).map(([k, c]) => `<div style="display:flex; justify-content:space-between;"><span>${esc(k)}</span><span>${c}</span></div>`).join("")}
-            </div>
-          ` : `<div class="card-desc">No stability records yet.</div>`}
+          ${DistributionBar({ items: stabilityItems, colors: distributionColors })}
         </div>
         <div class="surface-card" style="padding:12px 14px;">
           <div class="metric-label" style="margin-bottom:6px;">Live Patch Domain-Shift Distribution</div>
-          ${Object.keys(dsCounts).length ? `
-            <div class="mono" style="font-size:11.5px; display:flex; flex-direction:column; gap:3px;">
-              ${Object.entries(dsCounts).map(([k, c]) => `<div style="display:flex; justify-content:space-between;"><span>${esc(k)}</span><span>${c}</span></div>`).join("")}
-            </div>
-          ` : `<div class="card-desc">No domain-shift records yet.</div>`}
+          ${DistributionBar({ items: shiftItems, colors: distributionColors })}
         </div>
       </div>
     </div>
@@ -471,40 +491,40 @@ function renderWorkbenchPage() {
       subtitle: "Patch-level radiographic weld screening and model-assisted analysis.",
       actionsHtml: `
         ${SystemStatus({ modelsStatus: state.modelsStatus })}
-        <button class="btn btn-sm" id="wbRefreshBtn" type="button">Refresh</button>
+        <button class="btn btn-sm refresh-button ${state.analyticsRefreshing ? "is-refreshing" : ""}" id="wbRefreshBtn" type="button" ${state.analyticsRefreshing ? "disabled" : ""}><svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>Refresh</button>
         <button class="btn btn-primary btn-sm" id="wbNewInspectBtn" type="button">New Inspection</button>
       `,
     })}
 
-    ${PatchDomainBanner({ configData: state.configData, patchContract: state.analyticsData?.patch_contract })}
-    ${NonCertificationNotice({ compact: true })}
+    ${LabScopeNotice({ configData: state.configData, patchContract: state.analyticsData?.patch_contract })}
 
     ${state.backendError ? ErrorState({ title: "Backend Connection Error", message: state.backendError, retryId: "retryBackendBtn" }) : ""}
 
     ${renderLiveTelemetryBlock(live, loadedModels)}
 
-    <section class="surface-card" id="uploadWorkbenchSection">
+    <section class="surface-card upload-workbench ${state.uploading ? "is-processing" : ""}" id="uploadWorkbenchSection">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
           <h2 class="card-title">Upload &amp; Screening Queue</h2>
           <p class="card-desc">Accepted patch formats: PNG, JPG, JPEG, BMP, TIF, TIFF (8-bit or 16-bit grayscale / RGB, ${minW}&times;${minH} to ${maxW}&times;${maxH} px, max ${maxMb} MB; magic-byte verified)</p>
         </div>
         <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
-          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
-            <input type="checkbox" id="optGradcamChk" ${state.optGradcam ? "checked" : ""} /> Grad-CAM
+          <label class="switch-control">
+            <input type="checkbox" id="optGradcamChk" ${state.optGradcam ? "checked" : ""} /><span class="switch-track" aria-hidden="true"></span><span>Grad-CAM</span>
           </label>
-          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
-            <input type="checkbox" id="optSegChk" ${state.optSegmentation ? "checked" : ""} /> U-Net Pseudo-Mask
+          <label class="switch-control">
+            <input type="checkbox" id="optSegChk" ${state.optSegmentation ? "checked" : ""} /><span class="switch-track" aria-hidden="true"></span><span>U-Net visual evidence</span>
           </label>
-          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
-            <input type="checkbox" id="optStabilityChk" ${state.optStability ? "checked" : ""} /> Perturbation Stability
+          <label class="switch-control">
+            <input type="checkbox" id="optStabilityChk" ${state.optStability ? "checked" : ""} /><span class="switch-track" aria-hidden="true"></span><span>Perturbation Stability</span>
           </label>
         </div>
       </div>
 
-      <div class="upload-zone" id="wbDropzone">
+      <div class="upload-zone" id="wbDropzone" role="button" tabindex="0" aria-label="Choose or drop radiographic patch images">
         <div class="upload-title">Drag and drop radiographic weld patches here, or click to browse files</div>
         <div class="upload-sub">Single patch or multi-file batch supported (${minW}&ndash;${maxW} px). Oversized full-radiograph strips are blocked before inference.</div>
+        <div class="upload-format-pills" aria-label="Accepted patch formats and limits"><span>PNG</span><span>JPG</span><span>BMP</span><span>TIF</span><span class="mono">${minW}–${maxW} px</span><span class="mono">≤${maxMb} MB</span></div>
         <input type="file" id="wbFileInput" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" multiple style="display:none;" />
       </div>
 
@@ -529,9 +549,14 @@ function renderWorkbenchPage() {
       ` : ""}
 
       ${state.uploading ? `
-        <div class="progress-track"><div class="progress-fill" style="width:${state.uploadProgress}%"></div></div>
-        <div class="card-desc mono" style="margin-top:6px;">Executing sequential 3-model inspection... ${state.uploadProgress}%</div>
+        <div class="progress-track" role="progressbar" aria-label="Resolved queued patches" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${state.uploadProgress}"><div class="progress-fill" style="width:${state.uploadProgress}%"></div></div>
+        <div class="pipeline-status" role="status" aria-live="polite">Inspection request in progress · ${state.uploadProgress}% of queued patches resolved</div>
       ` : ""}
+      <ol class="pipeline-tracker" aria-label="Sequential screening pipeline">
+        <li><span>1</span><strong>Quality Q &amp; ResNet18</strong></li>
+        <li><span>2</span><strong>EfficientNetB0 &amp; Calibration</strong></li>
+        <li><span>3</span><strong>U-Net, Stability &amp; QGSE</strong></li>
+      </ol>
 
       <div class="upload-toolbar">
         <div class="card-desc" id="queueReadyMsg">
@@ -644,85 +669,86 @@ function renderDetailPage() {
 
   return `
     ${PageHeader({
-      title: `Inspection ${r.inspection_id}`,
-      subtitle: `${meta.filename} | ${meta.width}x${meta.height} px (${meta.original_mode}${meta.normalization_applied ? `, ${meta.normalization_applied}` : ""}) | Pipeline ${r.total_pipeline_ms} ms`,
+      titleHtml: `Inspection <span class="mono">${esc(r.inspection_id)}</span>`,
+      subtitleHtml: `${esc(meta.filename)} | ${meta.width}x${meta.height} px (${esc(meta.original_mode)}${meta.normalization_applied ? `, ${esc(meta.normalization_applied)}` : ""}) | <span class="mono">Pipeline ${esc(r.total_pipeline_ms)} ms</span>`,
       actionsHtml: `
         <button class="btn btn-sm" id="backFromDetailBtn" type="button">Back to ${state.previousRoute === "history" ? "History" : "Workbench"}</button>
         <button class="btn btn-primary btn-sm" id="detailNewInspectBtn" type="button">New Inspection</button>
       `,
     })}
 
-    ${PatchDomainBanner({ configData: state.configData, patchContract: r.patch_contract })}
-    ${NonCertificationNotice({ compact: true })}
+    ${LabScopeNotice({ configData: state.configData, patchContract: r.patch_contract })}
 
     <div class="detail-layout">
       <!-- LEFT: GRAPHITE RADIOGRAPHIC WORKSTATION VIEWER -->
-      <div style="display:flex; flex-direction:column; gap:14px;">
-        <div class="viewer-shell">
-          <div class="viewer-tools-row">
-            <div class="segmented-control" role="tablist">
-              ${vizOptions.map((o) => `
-                <button class="seg-btn ${v.mode === o.key && !v.showOriginalHold ? "active" : ""}" data-viz-mode="${o.key}" type="button">${esc(o.label)}</button>
-              `).join("")}
+      <div class="detail-viewer-column">
+        <div class="detail-viewer-sticky">
+          <div class="viewer-shell">
+            <div class="viewer-tools-row">
+              <div class="segmented-control" role="tablist">
+                ${vizOptions.map((o) => `
+                  <button class="seg-btn ${v.mode === o.key && !v.showOriginalHold ? "active" : ""}" data-viz-mode="${o.key}" type="button">${esc(o.label)}</button>
+                `).join("")}
+              </div>
+              <button class="viewer-btn ${v.compareSync ? "active" : ""}" id="toggleCompareSyncBtn" type="button">
+                ${v.compareSync ? "Synced Compare: ON" : "Synced Compare: OFF"}
+              </button>
             </div>
-            <button class="viewer-btn ${v.compareSync ? "active" : ""}" id="toggleCompareSyncBtn" type="button">
-              ${v.compareSync ? "Synced Compare: ON" : "Synced Compare: OFF"}
-            </button>
-          </div>
 
-          <div class="viewer-tools-row">
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="viewer-btn" id="zoomInBtn" type="button">Zoom +</button>
-              <button class="viewer-btn" id="zoomOutBtn" type="button">Zoom -</button>
-              <button class="viewer-btn" id="fitViewBtn" type="button">Fit</button>
-              <button class="viewer-btn" id="resetViewBtn" type="button">Reset</button>
-              <button class="viewer-btn ${v.showOriginalHold ? "active" : ""}" id="toggleOriginalBtn" type="button">Original Toggle</button>
+            <div class="viewer-tools-row">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="viewer-btn" id="zoomInBtn" type="button">Zoom +</button>
+                <button class="viewer-btn" id="zoomOutBtn" type="button">Zoom -</button>
+                <button class="viewer-btn" id="fitViewBtn" type="button">Fit</button>
+                <button class="viewer-btn" id="resetViewBtn" type="button">Reset</button>
+                <button class="viewer-btn ${v.showOriginalHold ? "active" : ""}" id="toggleOriginalBtn" type="button">Original Toggle</button>
+              </div>
+              <span class="mono" style="font-size:11.5px; color:#C9CCC4;" id="zoomReadout">${Math.round(v.zoom * 100)}%</span>
             </div>
-            <span class="mono" style="font-size:11.5px; color:#C9CCC4;" id="zoomReadout">${Math.round(v.zoom * 100)}%</span>
-          </div>
 
-          <div class="viewer-canvas-grid ${v.compareSync ? "compare-mode" : ""}">
-            ${v.compareSync ? `
-              <div class="viewer-pane" data-pan-pane="left">
-                <span class="viewer-pane-label">Original X-ray (Synced)</span>
+            <div class="viewer-canvas-grid ${v.compareSync ? "compare-mode" : ""}">
+              ${v.compareSync ? `
+                <div class="viewer-pane" data-pan-pane="left">
+                  <span class="viewer-pane-label">Original X-ray (Synced)</span>
+                  <div class="viewer-transform-layer" style="transform:${transformCss};">
+                    <img src="${esc(art.original)}" alt="Original X-ray" style="filter:${filterCss};" />
+                  </div>
+                </div>
+              ` : ""}
+
+              <div class="viewer-pane" data-pan-pane="main">
+                <span class="viewer-pane-label">${esc(activeModeLabel)}</span>
                 <div class="viewer-transform-layer" style="transform:${transformCss};">
-                  <img src="${esc(art.original)}" alt="Original X-ray" style="filter:${filterCss};" />
+                  <img src="${esc(art.original)}" alt="Original Radiograph" style="filter:${filterCss};" />
+                  ${activeOverlayUrl ? `<img id="activeOverlayLayer" src="${esc(activeOverlayUrl)}" alt="${esc(activeModeLabel)}" style="opacity:${v.overlayOpacity / 100}; filter:${filterCss};" />` : ""}
                 </div>
               </div>
-            ` : ""}
+            </div>
 
-            <div class="viewer-pane" data-pan-pane="main">
-              <span class="viewer-pane-label">${esc(activeModeLabel)}</span>
-              <div class="viewer-transform-layer" style="transform:${transformCss};">
-                <img src="${esc(art.original)}" alt="Original Radiograph" style="filter:${filterCss};" />
-                ${activeOverlayUrl ? `<img id="activeOverlayLayer" src="${esc(activeOverlayUrl)}" alt="${esc(activeModeLabel)}" style="opacity:${v.overlayOpacity / 100}; filter:${filterCss};" />` : ""}
+            <div class="viewer-sliders">
+              <div class="slider-group">
+                <span>Overlay Opacity</span>
+                <input type="range" id="overlayOpacitySlider" min="0" max="100" value="${v.overlayOpacity}" ${activeOverlayUrl ? "" : "disabled"} />
+                <span class="mono" id="overlayOpacityVal">${v.overlayOpacity}%</span>
+              </div>
+              <div class="slider-group">
+                <span>Display Contrast</span>
+                <input type="range" id="contrastSlider" min="60" max="200" value="${v.contrastPct}" />
+                <span class="mono" id="contrastVal">${v.contrastPct}%</span>
               </div>
             </div>
-          </div>
 
-          <div class="viewer-sliders">
-            <div class="slider-group">
-              <span>Overlay Opacity</span>
-              <input type="range" id="overlayOpacitySlider" min="0" max="100" value="${v.overlayOpacity}" ${activeOverlayUrl ? "" : "disabled"} />
-              <span class="mono" id="overlayOpacityVal">${v.overlayOpacity}%</span>
-            </div>
-            <div class="slider-group">
-              <span>Display Contrast</span>
-              <input type="range" id="contrastSlider" min="60" max="200" value="${v.contrastPct}" />
-              <span class="mono" id="contrastVal">${v.contrastPct}%</span>
+            <div class="viewer-disclaimer-row">
+              <div><strong>Grad-CAM:</strong> Classifier attention, not defect boundaries.</div>
+              <div><strong>U-Net:</strong> Weakly supervised pseudo-mask, not expert truth.</div>
             </div>
           </div>
 
-          <div class="viewer-disclaimer-row">
-            <div><strong>Grad-CAM:</strong> Classifier attention, not defect boundaries.</div>
-            <div><strong>U-Net:</strong> Weakly supervised pseudo-mask, not expert truth.</div>
-          </div>
+          ${AuditTimeline({ inspection: r })}
         </div>
-
-        ${AuditTimeline({ inspection: r })}
       </div>
 
-      <!-- RIGHT: QGSE DECISION, TWO-STAGE, 4-STATE GATES, MODELS, EVIDENCE, REVIEW -->
+      <!-- RIGHT: DECISION, SUPPORTING EVIDENCE, THEN HUMAN REVIEW -->
       <div style="display:flex; flex-direction:column; gap:14px;">
         ${QGSEDecisionPanel({ qgse, reviewStatus: r.human_review_status })}
         ${TwoStageScreeningPanel({ qgse, disagreement: r.disagreement })}
@@ -761,9 +787,9 @@ function renderHistoryPage() {
     ${PageHeader({
       title: "Inspection History",
       subtitle: "Searchable SQLite audit trail preserving predictions, quality metrics, and reviewer sign-offs.",
-      actionsHtml: `<button class="btn btn-sm" id="histRefreshBtn" type="button">Refresh</button>`,
+      actionsHtml: `<button class="btn btn-sm refresh-button ${state.analyticsRefreshing ? "is-refreshing" : ""}" id="histRefreshBtn" type="button" ${state.analyticsRefreshing ? "disabled" : ""}><svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>Refresh</button>`,
     })}
-    ${NonCertificationNotice({ compact: true })}
+    ${LabScopeNotice({ configData: state.configData, patchContract: state.analyticsData?.patch_contract })}
 
     <section class="surface-card">
       <div class="card-header">
@@ -963,7 +989,7 @@ function renderModelPerformancePage() {
       subtitle: "Separated Validation, Held-Out Test (6 source radiographs), Track B Grouped CV, and Live Operational metrics.",
     })}
 
-    ${NonCertificationNotice({ compact: true })}
+    ${LabScopeNotice({ configData: state.configData, patchContract: state.analyticsData?.patch_contract })}
 
     <div class="notice-bar">
       <strong>Evaluation Scope Notice:</strong> ${esc(cmp.test_population_limitation)}
@@ -1140,7 +1166,7 @@ function renderResearchAnalyticsPage() {
       title: "Research Analytics",
       subtitle: "Quality-Gated Selective Ensemble (QGSE) evidence: matched coverage, RRT-30R shift, Group-CV CIs, two-stage screening, and U-Net ablation.",
     })}
-    ${NonCertificationNotice({ compact: true })}
+    ${LabScopeNotice({ configData: state.configData, patchContract: state.analyticsData?.patch_contract })}
 
     <section class="surface-card">
       <div class="card-header">
@@ -1500,8 +1526,7 @@ function renderModelConfigPage() {
       subtitle: "Verified model contracts, patch ingestion bounds, temperature scaling, and validation-derived QGSE thresholds.",
     })}
 
-    ${PatchDomainBanner({ configData: cfg, patchContract: ing.patch_contract })}
-    ${NonCertificationNotice({ compact: true })}
+    ${LabScopeNotice({ configData: cfg, patchContract: ing.patch_contract })}
 
     <section class="surface-card">
       <div class="card-header"><h2 class="card-title">Core Deep-Learning Models (Strictly 3)</h2></div>
@@ -1621,7 +1646,7 @@ function hydrateCharts() {
     renderConfusionMatrix(document.getElementById("perfCmEffnet"), b.efficientnetb0.confusion_matrix, CANONICAL_CLASSES, "EfficientNetB0 Test Confusion Matrix");
     const rocs = state.compareData.roc_curves_test;
     if (rocs) {
-      const colors = ["#D46E3E", "#477A92", "#31775B", "#B47A29"];
+      const colors = ["#D95D24", "#477A92", "#059669", "#D97706"];
       const mkSeries = (m) => [
         { label: "Chance", points: [[0, 0], [1, 1]], color: "#A6AAA2", dashed: true },
         ...CANONICAL_CLASSES.map((c, i) => ({
@@ -1643,7 +1668,7 @@ function hydrateCharts() {
   if (state.route === "analytics" && state.analyticsData) {
     const a = state.analyticsData;
     if (a.matched_coverage?.selectors) {
-      const mcColors = ["#94a3b8", "#64748b", "#477A92", "#292F32", "#B47A29", "#31775B", "#D46E3E"];
+      const mcColors = ["#94a3b8", "#64748b", "#477A92", "#111318", "#D97706", "#059669", "#D95D24"];
       const sels = Object.entries(a.matched_coverage.selectors);
       const allAccs = sels.flatMap(([, rows]) => rows.map((r) => r.accepted_accuracy)).filter((v) => v !== undefined);
       const allF1s = sels.flatMap(([, rows]) => rows.map((r) => r.accepted_macro_f1)).filter((v) => v !== undefined);
@@ -1694,7 +1719,7 @@ function hydrateCharts() {
       renderLinePlot(
         document.getElementById("twoStageChart"),
         [
-          { label: "Defect Recall (Sensitivity)", points: sweep.map((r) => [r.threshold, r.sensitivity_defect_recall]), color: "#D46E3E", pointRadius: 4 },
+          { label: "Defect Recall (Sensitivity)", points: sweep.map((r) => [r.threshold, r.sensitivity_defect_recall]), color: "#D95D24", pointRadius: 4 },
           { label: "No-Defect Specificity", points: sweep.map((r) => [r.threshold, r.specificity_nodefect]), color: "#477A92", pointRadius: 4 },
         ],
         {
@@ -1713,7 +1738,7 @@ function hydrateCharts() {
         radRows.map((r) => ({
           label: r.source_radiograph,
           value: Number(((r.consensus_acc ?? r.classification?.consensus_acc ?? 0) * 100).toFixed(1)),
-          color: r.source_radiograph === "RRT-30R" ? "#B94E49" : "#31775B",
+          color: r.source_radiograph === "RRT-30R" ? "#DC2626" : "#059669",
         })),
         {
           title: "E2/E7: Test Accuracy (%) by Source Radiograph",
@@ -1728,21 +1753,21 @@ function hydrateCharts() {
         title: "Blur (Laplacian Var) Distribution", xLabel: "Laplacian Var Bin", yLabel: "Images", color: "#477A92",
       });
       renderBarChart(document.getElementById("qContrastChart"), h.contrast.map((x) => ({ label: x.range, value: x.count })), {
-        title: "Contrast (Std) Distribution", xLabel: "Std Bin", yLabel: "Images", color: "#31775B",
+        title: "Contrast (Std) Distribution", xLabel: "Std Bin", yLabel: "Images", color: "#059669",
       });
       renderBarChart(document.getElementById("qNoiseChart"), h.noise.map((x) => ({ label: x.range, value: x.count })), {
-        title: "Noise (Sigma) Distribution", xLabel: "Sigma Bin", yLabel: "Images", color: "#B47A29",
+        title: "Noise (Sigma) Distribution", xLabel: "Sigma Bin", yLabel: "Images", color: "#D97706",
       });
     }
     if (a.disagreement_distributions) {
       const dd = a.disagreement_distributions;
       renderBarChart(document.getElementById("jsdHistChart"), dd.jsd_histogram.map((x) => ({ label: x.bin, value: x.count })), {
-        title: "Jensen-Shannon Divergence Distribution", xLabel: "JSD Bin", yLabel: "Test Images", color: "#292F32",
+        title: "Jensen-Shannon Divergence Distribution", xLabel: "JSD Bin", yLabel: "Test Images", color: "#111318",
       });
       renderBarChart(
         document.getElementById("disByClassChart"),
         CANONICAL_CLASSES.map((c) => ({ label: c, value: Number((dd.by_true_class[c].disagreement_rate * 100).toFixed(2)) })),
-        { title: "Disagreement Rate (%) by True Class", xLabel: "True Class", yLabel: "Disagreement (%)", color: "#D46E3E" }
+        { title: "Disagreement Rate (%) by True Class", xLabel: "True Class", yLabel: "Disagreement (%)", color: "#D95D24" }
       );
     }
     if (a.calibration) {
@@ -1750,13 +1775,13 @@ function hydrateCharts() {
       const pts = (bins) => bins.filter((b) => b.count > 0).map((b) => [b.confidence, b.accuracy]);
       renderLinePlot(document.getElementById("calResnetChart"), [
         { label: "Perfect", points: [[0, 0], [1, 1]], color: "#A6AAA2", dashed: true },
-        { label: `Uncalibrated (ECE=${cal.resnet18_test_uncalibrated.ece})`, points: pts(cal.resnet18_test_uncalibrated.bins), color: "#B47A29" },
-        { label: `Temp-Scaled (ECE=${cal.resnet18_test_calibrated.ece})`, points: pts(cal.resnet18_test_calibrated.bins), color: "#D46E3E" },
+        { label: `Uncalibrated (ECE=${cal.resnet18_test_uncalibrated.ece})`, points: pts(cal.resnet18_test_uncalibrated.bins), color: "#D97706" },
+        { label: `Temp-Scaled (ECE=${cal.resnet18_test_calibrated.ece})`, points: pts(cal.resnet18_test_calibrated.bins), color: "#D95D24" },
       ], { title: "ResNet18 Test Reliability Diagram", xLabel: "Confidence", yLabel: "Empirical Accuracy" });
       renderLinePlot(document.getElementById("calEffnetChart"), [
         { label: "Perfect", points: [[0, 0], [1, 1]], color: "#A6AAA2", dashed: true },
-        { label: `Uncalibrated (ECE=${cal.efficientnetb0_test_uncalibrated.ece})`, points: pts(cal.efficientnetb0_test_uncalibrated.bins), color: "#B47A29" },
-        { label: `Temp-Scaled (ECE=${cal.efficientnetb0_test_calibrated.ece})`, points: pts(cal.efficientnetb0_test_calibrated.bins), color: "#31775B" },
+        { label: `Uncalibrated (ECE=${cal.efficientnetb0_test_uncalibrated.ece})`, points: pts(cal.efficientnetb0_test_uncalibrated.bins), color: "#D97706" },
+        { label: `Temp-Scaled (ECE=${cal.efficientnetb0_test_calibrated.ece})`, points: pts(cal.efficientnetb0_test_calibrated.bins), color: "#059669" },
       ], { title: "EfficientNetB0 Test Reliability Diagram", xLabel: "Confidence", yLabel: "Empirical Accuracy" });
     }
     if (a.selective_prediction) {
@@ -1764,9 +1789,9 @@ function hydrateCharts() {
       const rc = sel.risk_coverage_curves;
       renderLinePlot(document.getElementById("rcChart"), [
         { label: "ResNet18 Conf", points: rc.resnet18.map((p) => [p.coverage, p.risk]), color: "#477A92", pointRadius: 3 },
-        { label: "EffNetB0 Conf", points: rc.efficientnetb0.map((p) => [p.coverage, p.risk]), color: "#B47A29", pointRadius: 3 },
-        { label: "Consensus Conf", points: rc.consensus.map((p) => [p.coverage, p.risk]), color: "#292F32", pointRadius: 3 },
-        { label: "Full QGSE", points: [[sel.qgse_test_summary.coverage, sel.qgse_test_summary.accepted_error_rate]], color: "#D46E3E", pointRadius: 8 },
+        { label: "EffNetB0 Conf", points: rc.efficientnetb0.map((p) => [p.coverage, p.risk]), color: "#D97706", pointRadius: 3 },
+        { label: "Consensus Conf", points: rc.consensus.map((p) => [p.coverage, p.risk]), color: "#111318", pointRadius: 3 },
+        { label: "Full QGSE", points: [[sel.qgse_test_summary.coverage, sel.qgse_test_summary.accepted_error_rate]], color: "#D95D24", pointRadius: 8 },
       ], { title: "E7: Selective Risk-Coverage Curve", xLabel: "Coverage", yLabel: "Accepted Error Rate", yMin: 0, yMax: 0.25 });
     }
     if (a.robustness) {
@@ -1774,8 +1799,8 @@ function hydrateCharts() {
       const validQgse = conds.map((c, i) => [i, c.qgse_coverage > 0 ? c.qgse_accepted_accuracy : null]).filter((p) => p[1] !== null);
       renderLinePlot(document.getElementById("robChart"), [
         { label: "ResNet18 (100%)", points: conds.map((c, i) => [i, c.resnet18_accuracy]), color: "#477A92" },
-        { label: "EffNetB0 (100%)", points: conds.map((c, i) => [i, c.efficientnetb0_accuracy]), color: "#B47A29" },
-        { label: "QGSE Accepted", points: validQgse, color: "#31775B" },
+        { label: "EffNetB0 (100%)", points: conds.map((c, i) => [i, c.efficientnetb0_accuracy]), color: "#D97706" },
+        { label: "QGSE Accepted", points: validQgse, color: "#059669" },
       ], {
         title: "E5: Accuracy Under Controlled Degradation (N=2,729)",
         xLabel: "Degradation Condition",
@@ -1804,11 +1829,28 @@ function wireRouteEvents() {
   const dz = document.getElementById("wbDropzone");
   const fi = document.getElementById("wbFileInput");
   if (dz && fi) {
+    let dragDepth = 0;
     dz.addEventListener("click", () => fi.click());
+    dz.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fi.click();
+      }
+    });
+    dz.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragDepth += 1;
+      dz.classList.add("dragover");
+    });
     dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
-    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) dz.classList.remove("dragover");
+    });
     dz.addEventListener("drop", (e) => {
       e.preventDefault();
+      dragDepth = 0;
       dz.classList.remove("dragover");
       queueUploadedFiles(e.dataTransfer.files);
     });
@@ -2089,8 +2131,39 @@ function render() {
   else if (state.route === "settings") html = renderSettingsPage();
 
   root.innerHTML = html;
+  revealWorkspaceCards(root);
   wireRouteEvents();
   hydrateCharts();
+  if (state.animateTelemetry) {
+    animateMetricCounters(root);
+    state.animateTelemetry = false;
+  }
+}
+
+function revealWorkspaceCards(root) {
+  entranceObserver?.disconnect();
+  const cards = root.querySelectorAll(".page-header, .lab-scope-notice, .metric-strip, .surface-card, .detail-layout");
+  if (document.documentElement.classList.contains("reduced-motion")) {
+    cards.forEach((card) => card.classList.add("is-visible"));
+    return;
+  }
+  cards.forEach((card, index) => {
+    card.classList.add("view-enter");
+    card.style.setProperty("--stagger-index", String(Math.min(index, 9)));
+  });
+  if (!("IntersectionObserver" in window)) {
+    cards.forEach((card) => card.classList.add("is-visible"));
+    return;
+  }
+  entranceObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.04 });
+  cards.forEach((card) => entranceObserver.observe(card));
 }
 
 // Sidebar & Mobile Toggle
@@ -2099,6 +2172,7 @@ document.querySelectorAll("#sidebarNav .nav-item").forEach((btn) => {
 });
 document.getElementById("mobileNavBtn")?.addEventListener("click", () => {
   document.getElementById("sidebarNav")?.classList.toggle("open");
+  updateSidebarNav();
 });
 
 // Single global viewer drag handler (prevents listener accumulation across renders)

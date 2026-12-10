@@ -5,17 +5,17 @@
 
 const CHART_PALETTE = {
   surface: "#FFFFFF",
-  subtle: "#F8F7F3",
-  grid: "#E6E6DF",
-  axis: "#A6AAA2",
-  text: "#252A2D",
-  textMuted: "#737873",
-  accent: "#D46E3E",
-  graphite: "#292F32",
+  subtle: "#F8FAFC",
+  grid: "#E2E8F0",
+  axis: "#94A3B8",
+  text: "#0F172A",
+  textMuted: "#64748B",
+  accent: "#D95D24",
+  graphite: "#111318",
   info: "#477A92",
-  success: "#31775B",
-  warning: "#B47A29",
-  danger: "#B94E49",
+  success: "#059669",
+  warning: "#D97706",
+  danger: "#DC2626",
 };
 
 function attachCanvasTooltip(canvas, hitRegions, formatFn) {
@@ -90,12 +90,12 @@ export function renderConfusionMatrix(canvas, matrix, labels, title) {
 
       const darkBg = (r === c && norm > 0.52) || (r !== c && norm > 0.62);
       ctx.fillStyle = darkBg ? "#FFFFFF" : CHART_PALETTE.text;
-      ctx.font = "600 23px 'IBM Plex Mono', monospace";
+      ctx.font = "600 23px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
       ctx.fillText(String(v), x + cw / 2, y + ch / 2 - 4);
 
       ctx.fillStyle = darkBg ? "rgba(255,255,255,0.88)" : CHART_PALETTE.textMuted;
-      ctx.font = "16px 'IBM Plex Mono', monospace";
+      ctx.font = "16px 'JetBrains Mono', monospace";
       ctx.fillText(`${((v / rowSum) * 100).toFixed(1)}%`, x + cw / 2, y + ch / 2 + 22);
 
       hits.push({
@@ -106,7 +106,7 @@ export function renderConfusionMatrix(canvas, matrix, labels, title) {
   }
 
   ctx.fillStyle = CHART_PALETTE.textMuted;
-  ctx.font = "500 17px 'IBM Plex Mono', monospace";
+  ctx.font = "500 17px 'JetBrains Mono', monospace";
   ctx.textAlign = "right";
   for (let r = 0; r < n; r++) {
     ctx.fillText(labels[r], padL - 12, padT + r * ch + ch / 2 + 6);
@@ -170,7 +170,7 @@ export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin
     const py = sy(yv);
     ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(W - padR, py); ctx.stroke();
     ctx.fillStyle = CHART_PALETTE.textMuted;
-    ctx.font = "16px 'IBM Plex Mono', monospace";
+    ctx.font = "16px 'JetBrains Mono', monospace";
     ctx.textAlign = "right";
     ctx.fillText(yv.toFixed(2), padL - 12, py + 5);
   }
@@ -184,7 +184,7 @@ export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin
   ctx.stroke();
 
   ctx.fillStyle = CHART_PALETTE.textMuted;
-  ctx.font = "15px 'IBM Plex Mono', monospace";
+  ctx.font = "15px 'JetBrains Mono', monospace";
   ctx.textAlign = "center";
   if (xTicks) {
     xTicks.forEach(([val, lbl]) => ctx.fillText(lbl, sx(val), padT + ph + 26));
@@ -267,7 +267,7 @@ export function renderBarChart(canvas, items, { title, xLabel, yLabel, color = C
     const py = padT + ph - (v / maxV) * ph;
     ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(W - padR, py); ctx.stroke();
     ctx.fillStyle = CHART_PALETTE.textMuted;
-    ctx.font = "15px 'IBM Plex Mono', monospace";
+    ctx.font = "15px 'JetBrains Mono', monospace";
     ctx.textAlign = "right";
     ctx.fillText(maxV <= 1.05 ? v.toFixed(2) : Math.round(v).toString(), padL - 10, py + 5);
   }
@@ -288,7 +288,7 @@ export function renderBarChart(canvas, items, { title, xLabel, yLabel, color = C
 
     if (items.length <= 6 || i % 2 === 0) {
       ctx.fillStyle = CHART_PALETTE.textMuted;
-      ctx.font = "13px 'IBM Plex Mono', monospace";
+      ctx.font = "13px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
       ctx.save();
       ctx.translate(x + barW / 2, padT + ph + 16);
