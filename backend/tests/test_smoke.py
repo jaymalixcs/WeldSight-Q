@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image
 
 from backend.adapters.efficientnet_adapter import EfficientNetAdapter
+from backend.adapters.registry import ModelRegistry
 from backend.adapters.resnet18_adapter import CANONICAL_CLASSES, ResNet18Adapter
 from backend.adapters.unet_adapter import UNetSegmentationAdapter
 from backend.calibration.manager import (
@@ -21,7 +22,8 @@ from backend.calibration.manager import (
 )
 from backend.config import PROJECT_ROOT, load_config, resolve_project_path
 from backend.decision_engine.disagreement import ModelDisagreementAnalyzer
-from backend.decision_engine.qgse import SelectiveDecisionEngine
+from backend.decision_engine.qgse import GateStatus, SelectiveDecisionEngine
+from backend.decision_engine.stability import PerturbationStabilityAnalyzer, generate_mild_perturbations
 from backend.preprocessing.pipelines import (
     ImageIngestionError,
     ingest_image_bytes,
@@ -140,6 +142,7 @@ class TestWeldSightCoreSmoke(unittest.TestCase):
         dec_conflict = qgse.evaluate(q_res, conflict, segmentation=None)
         self.assertEqual(dec_conflict.decision_state, "HUMAN_REVIEW")
         self.assertTrue(dec_conflict.requires_human_review)
+        self.assertEqual(dec_conflict.gate_statuses["segmentation"], GateStatus.UNAVAILABLE.value)
 
     def test_real_three_model_smoke_inference(self):
         cfg = load_config()
@@ -157,17 +160,66 @@ class TestWeldSightCoreSmoke(unittest.TestCase):
         eff = EfficientNetAdapter(resolve_project_path(cfg["models"]["efficientnetb0"]["checkpoint_path"]))
         unet = UNetSegmentationAdapter(resolve_project_path(cfg["models"]["unet"]["checkpoint_path"]))
 
-        out_rn = rn.predict(rad)
-        out_eff = eff.predict(rad)
+        out_rn, emb_rn = rn.predict_with_embedding(rad)
+        out_eff, emb_eff = eff.predict_with_embedding(rad)
         out_seg = unet.predict(rad)
 
         self.assertIn(out_rn.predicted_class, CANONICAL_CLASSES)
+        self.assertEqual(emb_rn.shape, (512,))
         self.assertAlmostEqual(sum(out_rn.probabilities.values()), 1.0, places=3)
         self.assertIn(out_eff.predicted_class, CANONICAL_CLASSES)
+        self.assertEqual(emb_eff.shape, (1280,))
         self.assertAlmostEqual(sum(out_eff.probabilities.values()), 1.0, places=3)
         self.assertTrue(out_seg.available)
         self.assertIsNotNone(out_seg.prob_map)
         self.assertEqual(out_seg.prob_map.shape, (224, 224))
+
+        reg = ModelRegistry(cfg)
+        self.assertEqual(reg.resnet.status()["class_names"], CANONICAL_CLASSES)
+        self.assertEqual(reg.effnet.status()["class_names"], CANONICAL_CLASSES)
+        st = reg.statuses()
+        self.assertEqual(st["core_model_count"], 3)
+        self.assertEqual(len(st["models"]), 3)
+
+    def test_stability_analyzer_and_qgse_warnings(self):
+        img = np.full((227, 227), 120, dtype=np.uint8)
+        perts = generate_mild_perturbations(img)
+        self.assertEqual(len(perts), 4)
+        for _name, p_arr in perts:
+            self.assertEqual(p_arr.shape, (227, 227))
+            self.assertEqual(p_arr.dtype, np.uint8)
+
+        stab = PerturbationStabilityAnalyzer(max_flip_rate=0.25, max_mean_jsd=0.06)
+        orig_rn = np.array([0.88, 0.05, 0.04, 0.03])
+        orig_eff = np.array([0.85, 0.06, 0.05, 0.04])
+        pert_names = [n for n, _ in perts]
+
+        steady = np.tile(np.array([0.86, 0.06, 0.04, 0.04]), (4, 1))
+        res_ok = stab.evaluate_from_probs(orig_rn, orig_eff, pert_names, steady, steady)
+        self.assertTrue(res_ok.is_stable)
+        self.assertEqual(res_ok.stability_label, "stable")
+
+        flipped = np.array([
+            [0.85, 0.05, 0.05, 0.05],
+            [0.10, 0.78, 0.07, 0.05],
+            [0.10, 0.75, 0.10, 0.05],
+            [0.82, 0.08, 0.05, 0.05],
+        ])
+        res_bad = stab.evaluate_from_probs(orig_rn, orig_eff, pert_names, flipped, flipped)
+        self.assertFalse(res_bad.is_stable)
+        self.assertEqual(res_bad.stability_label, "unstable")
+
+        qa = ImageQualityAnalyzer()
+        clean = np.full((227, 227), 130, dtype=np.uint8)
+        cv2.line(clean, (20, 113), (200, 113), 40, 2)
+        q_res = qa.analyze(clean)
+        dis = ModelDisagreementAnalyzer().analyze(orig_rn, orig_eff)
+        qgse = SelectiveDecisionEngine()
+        dec = qgse.evaluate(q_res, dis, segmentation=None, stability=res_bad)
+        self.assertEqual(dec.decision_state, "HUMAN_REVIEW")
+        self.assertEqual(dec.decision_category, "HUMAN REVIEW REQUIRED")
+        self.assertEqual(dec.gate_statuses["stability"], GateStatus.FAILED.value)
+        self.assertIn("Unstable prediction", dec.warnings)
 
 
 if __name__ == "__main__":

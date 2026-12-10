@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List
 
 import numpy as np
 
 from backend.adapters.resnet18_adapter import CANONICAL_CLASSES
+
+if TYPE_CHECKING:
+    from backend.calibration.manager import CalibrationManager
 
 
 @dataclass
@@ -77,6 +80,7 @@ class ModelDisagreementAnalyzer:
         self,
         probs_resnet: List[float] | np.ndarray,
         probs_effnet: List[float] | np.ndarray,
+        calibration: "CalibrationManager | None" = None,
     ) -> DisagreementMetrics:
         p_rn = np.asarray(probs_resnet, dtype=np.float64)
         p_eff = np.asarray(probs_effnet, dtype=np.float64)
@@ -87,8 +91,10 @@ class ModelDisagreementAnalyzer:
         idx_eff = int(np.argmax(p_eff))
         agree = idx_rn == idx_eff
 
-        # Equal-weight diagnostic summary vector (not blindly used as an unchecked ensemble vote)
-        p_mean = 0.5 * (p_rn + p_eff)
+        if calibration is not None:
+            p_mean = calibration.combine_ensemble(p_rn, p_eff)
+        else:
+            p_mean = 0.5 * (p_rn + p_eff)
         consensus_idx = int(np.argmax(p_mean))
 
         h_rn = float(shannon_entropy(p_rn))

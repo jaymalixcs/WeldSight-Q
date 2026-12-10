@@ -93,6 +93,30 @@
       "accepted_error_rate": 0.14616,
       "accepted_macro_f1": 0.75529,
       "defect_miss_rate": 0.0
+    },
+    {
+      "variant": "6. + Quality + Calibrated Uncertainty + Stability",
+      "n_total": 2729,
+      "n_accepted": 2319,
+      "n_review": 410,
+      "coverage": 0.84976,
+      "review_rate": 0.15024,
+      "accepted_accuracy": 0.85382,
+      "accepted_error_rate": 0.14618,
+      "accepted_macro_f1": 0.75211,
+      "defect_miss_rate": 0.00056
+    },
+    {
+      "variant": "7. Complete WeldSight-Q Reliability (Q + Calib + Agree + Stability + U-Net)",
+      "n_total": 2729,
+      "n_accepted": 2279,
+      "n_review": 450,
+      "coverage": 0.8351,
+      "review_rate": 0.1649,
+      "accepted_accuracy": 0.85301,
+      "accepted_error_rate": 0.14699,
+      "accepted_macro_f1": 0.74909,
+      "defect_miss_rate": 0.0
     }
   ],
   "risk_coverage_curves": {
@@ -477,5 +501,17 @@
         "accuracy": 0.82997
       }
     ]
+  },
+  "complete_reliability_test_summary": {
+    "variant": "7. Complete WeldSight-Q Reliability (Q + Calib + Agree + Stability + U-Net)",
+    "n_total": 2729,
+    "n_accepted": 2279,
+    "n_review": 450,
+    "coverage": 0.8351,
+    "review_rate": 0.1649,
+    "accepted_accuracy": 0.85301,
+    "accepted_error_rate": 0.14699,
+    "accepted_macro_f1": 0.74909,
+    "defect_miss_rate": 0.0
   }
 }

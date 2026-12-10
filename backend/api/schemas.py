@@ -3,12 +3,29 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ReviewUpdateRequest(BaseModel):
-    status: str = Field(..., pattern="^(pending|approved|rejected|escalated|auto_screened)$")
+    human_review_status: Optional[str] = Field(
+        default=None,
+        pattern="^(pending|approved|rejected|escalated|auto_screened)$",
+    )
+    status: Optional[str] = Field(
+        default=None,
+        pattern="^(pending|approved|rejected|escalated|auto_screened)$",
+    )
+    reviewer_name: str = Field(default="", max_length=120)
+    reviewer_decision: str = Field(default="", max_length=120)
     reviewer_notes: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def _resolve_status(self) -> "ReviewUpdateRequest":
+        effective = self.human_review_status or self.status
+        if not effective:
+            raise ValueError("Either 'human_review_status' or 'status' must be provided.")
+        self.human_review_status = effective
+        return self
 
 
 class BatchInspectItem(BaseModel):

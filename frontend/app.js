@@ -6,22 +6,30 @@ import {
 import {
   AuditTimeline,
   CANONICAL_CLASSES,
+  DomainShiftPanel,
   EmptyState,
   ErrorState,
+  GateMatrixPanel,
   InspectionTable,
   LoadingState,
   MetricStrip,
   ModelDisagreementPanel,
   ModelPredictionPanel,
+  NonCertificationNotice,
   PageHeader,
+  PatchDomainBanner,
+  PredictionStabilityPanel,
   QGSEDecisionPanel,
   QualityAssessmentPanel,
   ReviewPanel,
   SystemStatus,
   ToastNotification,
+  TwoStageScreeningPanel,
   esc,
   fmtNum,
+  gateTagClass,
   pct,
+  prettyClass,
 } from "/static/components.js";
 
 const SETTINGS_KEY = "weldsight_q_workstation_settings_v1";
@@ -30,6 +38,7 @@ function loadSettings() {
   const defaults = {
     defaultGradcam: true,
     defaultSegmentation: true,
+    defaultStability: true,
     defaultOverlayOpacity: 75,
     defaultCompareMode: false,
     compactTables: false,
@@ -66,6 +75,7 @@ const state = {
   uploadProgress: 0,
   optGradcam: true,
   optSegmentation: true,
+  optStability: true,
 
   // Workbench history table state
   wbHistory: { items: [], total: 0, limit: 8, offset: 0 },
@@ -87,11 +97,13 @@ const state = {
     contrastPct: 100,
     overlayOpacity: 75,
   },
+  viewerDrag: { active: false, sx: 0, sy: 0, ox: 0, oy: 0 },
   performanceTab: "test", // test | validation | live
 };
 
 state.optGradcam = state.settings.defaultGradcam;
 state.optSegmentation = state.settings.defaultSegmentation;
+state.optStability = state.settings.defaultStability;
 state.viewer.overlayOpacity = state.settings.defaultOverlayOpacity;
 state.viewer.compareSync = state.settings.defaultCompareMode;
 document.documentElement.classList.toggle("reduced-motion", Boolean(state.settings.reducedMotion));
@@ -201,8 +213,34 @@ function navigateTo(route) {
 }
 
 // ==================== QUEUE & INSPECTION EXECUTION ====================
+function getIngestionLimits() {
+  const ing = state.configData?.ingestion || {};
+  return {
+    allowed: new Set(ing.allowed_extensions || [".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"]),
+    minW: ing.min_width ?? 64,
+    minH: ing.min_height ?? 64,
+    maxW: ing.max_width ?? 512,
+    maxH: ing.max_height ?? 512,
+    maxMb: ing.max_file_size_mb ?? 10,
+  };
+}
+
+function updateRunButtonState() {
+  const runnableCount = state.queuedFiles.filter((f) => f.status === "queued" || f.status === "failed").length;
+  const runBtn = document.getElementById("runInspectBtn");
+  if (runBtn) runBtn.disabled = runnableCount === 0 || state.uploading;
+  const msgEl = document.getElementById("queueReadyMsg");
+  if (msgEl) {
+    msgEl.textContent =
+      runnableCount > 0
+        ? `${runnableCount} valid patch image(s) ready for screening.`
+        : "Supply at least one valid radiographic patch to enable inspection.";
+  }
+}
+
 function queueUploadedFiles(fileList) {
-  const allowed = new Set([".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"]);
+  const { allowed, minW, minH, maxW, maxH, maxMb } = getIngestionLimits();
+  const maxBytes = maxMb * 1024 * 1024;
   const incoming = Array.from(fileList || []);
   if (!incoming.length) return;
 
@@ -210,6 +248,17 @@ function queueUploadedFiles(fileList) {
     const ext = file.name.includes(".") ? `.${file.name.split(".").pop().toLowerCase()}` : "";
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const validExt = allowed.has(ext);
+    const withinSize = file.size > 0 && file.size <= maxBytes;
+    let initStatus = "queued";
+    let initError = null;
+    if (!validExt) {
+      initStatus = "invalid";
+      initError = `Unsupported format '${ext || "unknown"}'`;
+    } else if (!withinSize) {
+      initStatus = "invalid";
+      initError = file.size === 0 ? "Empty file (0 bytes)" : `File exceeds max patch size (${maxMb} MB)`;
+    }
+
     const previewUrl = validExt ? URL.createObjectURL(file) : "";
     const entry = {
       id,
@@ -218,21 +267,40 @@ function queueUploadedFiles(fileList) {
       size: file.size,
       previewUrl,
       dimsText: validExt ? "Reading dimensions..." : "Unsupported extension",
-      status: validExt ? "queued" : "invalid",
+      status: initStatus,
       inspectionId: null,
-      error: validExt ? null : `Unsupported format '${ext || "unknown"}'`,
+      error: initError,
     };
     state.queuedFiles.push(entry);
 
     if (validExt) {
       const img = new Image();
       img.onload = () => {
-        entry.dimsText = `${img.naturalWidth}x${img.naturalHeight} px`;
-        const el = document.querySelector(`[data-qdims="${id}"]`);
-        if (el) el.textContent = `${entry.dimsText} | ${(file.size / 1024).toFixed(1)} KB`;
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        entry.dimsText = `${w}x${h} px`;
+        if (w < minW || h < minH || w > maxW || h > maxH) {
+          entry.status = "invalid";
+          entry.error = `Dimensions ${w}x${h} px outside patch contract (${minW}-${maxW}x${minH}-${maxH} px; full-radiograph inspection not yet validated).`;
+        }
+        const dimsEl = document.querySelector(`[data-qdims="${id}"]`);
+        if (dimsEl) dimsEl.textContent = `${entry.dimsText} | ${(file.size / 1024).toFixed(1)} KB`;
+        const tagEl = document.querySelector(`[data-qstatus="${id}"]`);
+        if (tagEl) {
+          tagEl.textContent = entry.status;
+          tagEl.className = `tag ${entry.status === "invalid" ? "tag-HUMAN_REVIEW" : "tag-neutral"}`;
+        }
+        const errEl = document.querySelector(`[data-qerror="${id}"]`);
+        if (errEl) {
+          errEl.textContent = entry.error || "";
+          errEl.style.display = entry.error ? "block" : "none";
+        }
+        updateRunButtonState();
       };
       img.onerror = () => {
-        entry.dimsText = "Preview unavailable (check image validity)";
+        entry.dimsText = "Preview unavailable (backend will verify magic bytes)";
+        const dimsEl = document.querySelector(`[data-qdims="${id}"]`);
+        if (dimsEl) dimsEl.textContent = `${entry.dimsText} | ${(file.size / 1024).toFixed(1)} KB`;
       };
       img.src = previewUrl;
     }
@@ -272,7 +340,7 @@ async function runQueuedInspections() {
       const fd = new FormData();
       fd.append("file", item.file);
       const rep = await apiFetch(
-        `/api/inspect?include_gradcam=${state.optGradcam}&include_segmentation=${state.optSegmentation}`,
+        `/api/inspect?include_gradcam=${state.optGradcam}&include_segmentation=${state.optSegmentation}&include_stability=${state.optStability}`,
         { method: "POST", body: fd }
       );
       item.status = "complete";
@@ -312,20 +380,95 @@ async function runQueuedInspections() {
 }
 
 // ==================== PAGE RENDERERS ====================
-function renderWorkbenchPage() {
-  const live = state.analyticsData?.live_database || {};
-  const models = state.modelsStatus?.models || [];
-  const loadedModels = models.filter((m) => m.loaded).length;
+function renderLiveTelemetryBlock(live, loadedModels) {
+  const total = live.total_inspections ?? 0;
   const lastActivity = live.last_inspection_utc
     ? live.last_inspection_utc.replace("T", " ").slice(0, 19) + " UTC"
     : "No inspections yet";
 
+  if (total === 0) {
+    return `
+      <div>
+        <div class="card-desc" style="margin-bottom:6px; font-weight:500;">Live Operational Telemetry</div>
+        ${MetricStrip({
+          items: [
+            { label: "Inspections Performed", value: "0", meta: "SQLite audit table empty" },
+            { label: "Pending Human Reviews", value: "0", meta: "No live records yet" },
+            { label: "Model Availability", value: `${loadedModels} / 3 Ready`, meta: "ResNet18, EfficientNetB0, U-Net" },
+            { label: "Recent Activity", value: "—", meta: "Awaiting first patch upload" },
+          ],
+        })}
+        <div style="margin-top:10px;">
+          ${EmptyState({
+            title: "No Live Inspections Recorded Yet",
+            message: "SQLite has 0 stored inspection records. Upload a weld patch below to populate live review rates, stability scores, and domain-shift telemetry.",
+          })}
+        </div>
+      </div>
+    `;
+  }
+
+  const classRates = live.class_review_rates || {};
+  const stabCounts = live.stability_counts || {};
+  const dsCounts = live.domain_shift_counts || {};
+
+  return `
+    <div>
+      <div class="card-desc" style="margin-bottom:6px; font-weight:500;">Live Operational Telemetry (N=${total})</div>
+      ${MetricStrip({
+        items: [
+          { label: "Inspections Performed", value: String(total), meta: `Agree ${pct(live.agreement_rate, 1)} | Last ${lastActivity}` },
+          { label: "Pending Human Reviews", value: String(live.pending_reviews ?? 0), meta: `Review rate ${pct(live.human_review_rate, 1)}` },
+          { label: "Mean Stability / Shift", value: `${fmtNum(live.mean_stability_score, 2)} / ${fmtNum(live.mean_domain_shift_score, 2)}`, meta: "Perturbation score / Patch Z" },
+          { label: "Model Availability", value: `${loadedModels} / 3 Ready`, meta: "ResNet18, EfficientNetB0, U-Net" },
+        ],
+      })}
+      <div class="grid-3" style="margin-top:10px; gap:10px;">
+        <div class="surface-card" style="padding:12px 14px;">
+          <div class="metric-label" style="margin-bottom:6px;">Class-Specific Review Rates</div>
+          ${Object.keys(classRates).length ? `
+            <div class="mono" style="font-size:11.5px; display:flex; flex-direction:column; gap:3px;">
+              ${Object.entries(classRates).map(([cls, info]) => `
+                <div style="display:flex; justify-content:space-between; gap:8px;">
+                  <span>${esc(cls)}</span>
+                  <span>${info.human_review_count}/${info.total} (${pct(info.human_review_rate, 0)})</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : `<div class="card-desc">No class telemetry yet.</div>`}
+        </div>
+        <div class="surface-card" style="padding:12px 14px;">
+          <div class="metric-label" style="margin-bottom:6px;">Live Stability Distribution</div>
+          ${Object.keys(stabCounts).length ? `
+            <div class="mono" style="font-size:11.5px; display:flex; flex-direction:column; gap:3px;">
+              ${Object.entries(stabCounts).map(([k, c]) => `<div style="display:flex; justify-content:space-between;"><span>${esc(k)}</span><span>${c}</span></div>`).join("")}
+            </div>
+          ` : `<div class="card-desc">No stability records yet.</div>`}
+        </div>
+        <div class="surface-card" style="padding:12px 14px;">
+          <div class="metric-label" style="margin-bottom:6px;">Live Patch Domain-Shift Distribution</div>
+          ${Object.keys(dsCounts).length ? `
+            <div class="mono" style="font-size:11.5px; display:flex; flex-direction:column; gap:3px;">
+              ${Object.entries(dsCounts).map(([k, c]) => `<div style="display:flex; justify-content:space-between;"><span>${esc(k)}</span><span>${c}</span></div>`).join("")}
+            </div>
+          ` : `<div class="card-desc">No domain-shift records yet.</div>`}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderWorkbenchPage() {
+  const live = state.analyticsData?.live_database || {};
+  const models = state.modelsStatus?.models || [];
+  const loadedModels = models.filter((m) => m.loaded).length;
+  const { minW, minH, maxW, maxH, maxMb } = getIngestionLimits();
   const runnableCount = state.queuedFiles.filter((f) => f.status === "queued" || f.status === "failed").length;
 
   return `
     ${PageHeader({
       title: "Inspection Workbench",
-      subtitle: "Radiographic weld inspection and model-assisted analysis.",
+      subtitle: "Patch-level radiographic weld screening and model-assisted analysis.",
       actionsHtml: `
         ${SystemStatus({ modelsStatus: state.modelsStatus })}
         <button class="btn btn-sm" id="wbRefreshBtn" type="button">Refresh</button>
@@ -333,39 +476,35 @@ function renderWorkbenchPage() {
       `,
     })}
 
+    ${PatchDomainBanner({ configData: state.configData, patchContract: state.analyticsData?.patch_contract })}
+    ${NonCertificationNotice({ compact: true })}
+
     ${state.backendError ? ErrorState({ title: "Backend Connection Error", message: state.backendError, retryId: "retryBackendBtn" }) : ""}
 
-    <div>
-      <div class="card-desc" style="margin-bottom:6px; font-weight:500;">Live Operational Telemetry</div>
-      ${MetricStrip({
-        items: [
-          { label: "Inspections Performed", value: String(live.total_inspections ?? 0), meta: "SQLite audit records" },
-          { label: "Pending Human Reviews", value: String(live.pending_reviews ?? 0), meta: live.human_review_rate !== null && live.human_review_rate !== undefined ? `Review rate ${pct(live.human_review_rate, 1)}` : "Awaiting data" },
-          { label: "Model Availability", value: `${loadedModels} / 3 Ready`, meta: "ResNet18, EfficientNetB0, U-Net" },
-          { label: "Recent Activity", value: live.last_inspection_utc ? live.last_inspection_utc.slice(11, 19) + " UTC" : "—", meta: lastActivity },
-        ],
-      })}
-    </div>
+    ${renderLiveTelemetryBlock(live, loadedModels)}
 
     <section class="surface-card" id="uploadWorkbenchSection">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
           <h2 class="card-title">Upload &amp; Screening Queue</h2>
-          <p class="card-desc">Accepted formats: PNG, JPG, JPEG, BMP, TIF, TIFF (8-bit or 16-bit grayscale / RGB, min 64&times;64 px)</p>
+          <p class="card-desc">Accepted patch formats: PNG, JPG, JPEG, BMP, TIF, TIFF (8-bit or 16-bit grayscale / RGB, ${minW}&times;${minH} to ${maxW}&times;${maxH} px, max ${maxMb} MB; magic-byte verified)</p>
         </div>
         <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
           <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
             <input type="checkbox" id="optGradcamChk" ${state.optGradcam ? "checked" : ""} /> Grad-CAM
           </label>
           <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
-            <input type="checkbox" id="optSegChk" ${state.optSegmentation ? "checked" : ""} /> U-Net Segmentation
+            <input type="checkbox" id="optSegChk" ${state.optSegmentation ? "checked" : ""} /> U-Net Pseudo-Mask
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+            <input type="checkbox" id="optStabilityChk" ${state.optStability ? "checked" : ""} /> Perturbation Stability
           </label>
         </div>
       </div>
 
       <div class="upload-zone" id="wbDropzone">
-        <div class="upload-title">Drag and drop weld radiographs here, or click to browse files</div>
-        <div class="upload-sub">Single image or multi-file batch supported. Original pixel arrays are preserved untouched.</div>
+        <div class="upload-title">Drag and drop radiographic weld patches here, or click to browse files</div>
+        <div class="upload-sub">Single patch or multi-file batch supported (${minW}&ndash;${maxW} px). Oversized full-radiograph strips are blocked before inference.</div>
         <input type="file" id="wbFileInput" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" multiple style="display:none;" />
       </div>
 
@@ -378,10 +517,10 @@ function renderWorkbenchPage() {
                 <div class="preview-name" title="${esc(q.name)}">${esc(q.name)}</div>
                 <div class="preview-dims" data-qdims="${q.id}">${esc(q.dimsText)} | ${(q.size / 1024).toFixed(1)} KB</div>
                 <div style="margin-top:3px; display:flex; align-items:center; gap:6px;">
-                  <span class="tag ${q.status === "complete" ? "tag-ok" : q.status === "failed" || q.status === "invalid" ? "tag-HUMAN_REVIEW" : q.status === "processing" ? "tag-info" : "tag-neutral"}">${esc(q.status)}</span>
+                  <span class="tag ${q.status === "complete" ? "tag-ok" : q.status === "failed" || q.status === "invalid" ? "tag-HUMAN_REVIEW" : q.status === "processing" ? "tag-info" : "tag-neutral"}" data-qstatus="${q.id}">${esc(q.status)}</span>
                   ${q.inspectionId ? `<button class="btn btn-sm" data-open-id="${esc(q.inspectionId)}" style="padding:2px 7px; font-size:11px;">Open</button>` : ""}
                 </div>
-                ${q.error ? `<div style="font-size:11px; color:var(--danger); margin-top:2px;">${esc(q.error)}</div>` : ""}
+                <div data-qerror="${q.id}" style="font-size:11px; color:var(--danger); margin-top:2px; display:${q.error ? "block" : "none"};">${esc(q.error || "")}</div>
               </div>
               <button class="btn btn-sm" data-remove-q="${q.id}" type="button" ${state.uploading ? "disabled" : ""}>Remove</button>
             </div>
@@ -395,8 +534,8 @@ function renderWorkbenchPage() {
       ` : ""}
 
       <div class="upload-toolbar">
-        <div class="card-desc">
-          ${runnableCount > 0 ? `${runnableCount} valid image(s) ready for screening.` : "Supply at least one valid radiograph to enable inspection."}
+        <div class="card-desc" id="queueReadyMsg">
+          ${runnableCount > 0 ? `${runnableCount} valid patch image(s) ready for screening.` : "Supply at least one valid radiographic patch to enable inspection."}
         </div>
         <div style="display:flex; gap:8px;">
           ${state.queuedFiles.length ? `<button class="btn btn-sm" id="clearQueueBtn" type="button" ${state.uploading ? "disabled" : ""}>Clear Queue</button>` : ""}
@@ -479,9 +618,9 @@ function renderDetailPage() {
   const vizOptions = [
     { key: "original", label: "Original X-ray", available: Boolean(art.original) },
     { key: "resnet_gradcam", label: "ResNet18 Grad-CAM", available: Boolean(art.gradcam_resnet18_overlay) },
-    { key: "effnet_gradcam", label: "EfficientNetB0 Explanation", available: Boolean(art.gradcam_effnet_overlay) },
-    { key: "unet_seg", label: "U-Net Segmentation", available: Boolean(art.unet_mask || art.unet_prob_map) },
-    { key: "overlay", label: "Overlay", available: Boolean(art.unet_overlay) },
+    { key: "effnet_gradcam", label: "EffNetB0 Grad-CAM", available: Boolean(art.gradcam_effnet_overlay) },
+    { key: "unet_seg", label: "U-Net Pseudo-Mask", available: Boolean(art.unet_mask || art.unet_prob_map) },
+    { key: "overlay", label: "U-Net Overlay", available: Boolean(art.unet_overlay) },
   ].filter((o) => o.available);
 
   if (!vizOptions.some((o) => o.key === v.mode)) {
@@ -506,12 +645,15 @@ function renderDetailPage() {
   return `
     ${PageHeader({
       title: `Inspection ${r.inspection_id}`,
-      subtitle: `${meta.filename} | ${meta.width}x${meta.height} px (${meta.original_mode}) | Pipeline ${r.total_pipeline_ms} ms`,
+      subtitle: `${meta.filename} | ${meta.width}x${meta.height} px (${meta.original_mode}${meta.normalization_applied ? `, ${meta.normalization_applied}` : ""}) | Pipeline ${r.total_pipeline_ms} ms`,
       actionsHtml: `
         <button class="btn btn-sm" id="backFromDetailBtn" type="button">Back to ${state.previousRoute === "history" ? "History" : "Workbench"}</button>
         <button class="btn btn-primary btn-sm" id="detailNewInspectBtn" type="button">New Inspection</button>
       `,
     })}
+
+    ${PatchDomainBanner({ configData: state.configData, patchContract: r.patch_contract })}
+    ${NonCertificationNotice({ compact: true })}
 
     <div class="detail-layout">
       <!-- LEFT: GRAPHITE RADIOGRAPHIC WORKSTATION VIEWER -->
@@ -571,17 +713,20 @@ function renderDetailPage() {
             </div>
           </div>
 
-          <div style="font-size:11.5px; color:#999D97;">
-            Drag image to pan, scroll wheel to zoom. Grad-CAM explains classifier attention; U-Net masks reflect weakly supervised Grad-CAM pseudo-labels, not expert pixel boundaries.
+          <div class="viewer-disclaimer-row">
+            <div><strong>Grad-CAM:</strong> Classifier attention, not defect boundaries.</div>
+            <div><strong>U-Net:</strong> Weakly supervised pseudo-mask, not expert truth.</div>
           </div>
         </div>
 
         ${AuditTimeline({ inspection: r })}
       </div>
 
-      <!-- RIGHT: QGSE DECISION, INDEPENDENT MODELS, QUALITY, REVIEW -->
+      <!-- RIGHT: QGSE DECISION, TWO-STAGE, 4-STATE GATES, MODELS, EVIDENCE, REVIEW -->
       <div style="display:flex; flex-direction:column; gap:14px;">
         ${QGSEDecisionPanel({ qgse, reviewStatus: r.human_review_status })}
+        ${TwoStageScreeningPanel({ qgse, disagreement: r.disagreement })}
+        ${GateMatrixPanel({ qgse, quality: r.quality, disagreement: r.disagreement, stability: r.stability, domainShift: r.domain_shift, segmentation: seg, calibration: r.calibration })}
 
         <div class="grid-2" style="gap:12px;">
           ${ModelPredictionPanel({
@@ -602,6 +747,8 @@ function renderDetailPage() {
 
         ${QualityAssessmentPanel({ quality: r.quality })}
         ${ModelDisagreementPanel({ disagreement: r.disagreement, segmentation: seg, qgse })}
+        ${PredictionStabilityPanel({ stability: r.stability })}
+        ${DomainShiftPanel({ domainShift: r.domain_shift })}
         ${ReviewPanel({ inspection: r })}
       </div>
     </div>
@@ -616,6 +763,7 @@ function renderHistoryPage() {
       subtitle: "Searchable SQLite audit trail preserving predictions, quality metrics, and reviewer sign-offs.",
       actionsHtml: `<button class="btn btn-sm" id="histRefreshBtn" type="button">Refresh</button>`,
     })}
+    ${NonCertificationNotice({ compact: true })}
 
     <section class="surface-card">
       <div class="card-header">
@@ -664,6 +812,134 @@ function renderHistoryPage() {
   `;
 }
 
+function renderGroupedCvSection(gcv) {
+  if (!gcv || !gcv.track_a_vs_cluster_bootstrap_ci) {
+    return EmptyState({
+      title: "Track B Grouped CV Results Pending",
+      message: "Run experiments/cv/run_grouped_cv.py --mode local_diagnostic to generate grouped_cv_results.json.",
+    });
+  }
+  const execStatus = gcv.execution_status || {};
+  const cis = gcv.track_a_vs_cluster_bootstrap_ci || {};
+  const loro = gcv.loro_sensitivity_test_6_radiographs || [];
+  const calEns = gcv.calibration_track_a_and_ensemble || {};
+  const calLoro = gcv.calibration_track_b_val_loro_oof || {};
+  const probe = gcv.track_b_5fold_frozen_probe_diagnostic;
+  const fmtCi = (arr) => (Array.isArray(arr) && arr.length === 2 ? `[${pct(arr[0], 1)}, ${pct(arr[1], 1)}]` : "—");
+
+  return `
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="notice-bar">
+        <strong>Execution Status:</strong>
+        Track A Fixed Split: <span class="mono">${esc(execStatus.track_a_fixed_split || "EXECUTED")}</span> |
+        Cluster CI &amp; LORO: <span class="mono">${esc(execStatus.track_b_cluster_bootstrap_and_loro || "EXECUTED")}</span> |
+        Full Kaggle T4 Retraining: <span class="mono">${esc(execStatus.track_b_full_kaggle_t4_cnn_retraining || "SCRIPT-READY ONLY")}</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>Model (Test N=2,729, K=6 Films)</th><th>Point Acc</th><th>Track A Patch 95% CI</th><th>Track B Cluster 95% CI (K=6)</th><th>Width Ratio</th></tr></thead>
+            <tbody>
+              ${[
+                ["resnet18", "ResNet18"],
+                ["efficientnetb0", "EfficientNetB0"],
+                ["dual_consensus", "Dual Consensus"],
+              ].map(([k, lbl]) => {
+                const row = cis[k];
+                if (!row) return "";
+                return `
+                  <tr>
+                    <td><strong>${esc(lbl)}</strong></td>
+                    <td class="mono">${pct(row.point_accuracy, 2)}</td>
+                    <td class="mono">${fmtCi(row.patch_ci95)}</td>
+                    <td class="mono">${fmtCi(row.cluster_ci95)}</td>
+                    <td class="mono">${row.ci_width_ratio ? `${row.ci_width_ratio}x` : "—"}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>LORO Dropped Test Film</th><th>Dropped</th><th>ResNet18</th><th>EffNetB0</th><th>Dual Acc</th><th>&Delta; Dual</th></tr></thead>
+            <tbody>
+              ${loro.map((r) => `
+                <tr>
+                  <td class="mono"><strong>${esc(r.dropped_radiograph)}</strong></td>
+                  <td class="mono">${r.n_dropped}</td>
+                  <td class="mono">${pct(r.resnet18_acc, 2)}</td>
+                  <td class="mono">${pct(r.efficientnetb0_acc, 2)}</td>
+                  <td class="mono">${pct(r.dual_consensus_acc, 2)}</td>
+                  <td class="mono">${r.delta_dual_acc >= 0 ? "+" : ""}${pct(r.delta_dual_acc, 2)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      ${calEns.models ? `
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>Calibration Variant (Track A Test N=2,729)</th><th>Test ECE</th><th>Test Brier</th><th>Test NLL</th><th>Val ECE</th></tr></thead>
+            <tbody>
+              ${[
+                ["resnet18_uncalibrated", "ResNet18 Uncalibrated"],
+                ["resnet18_calibrated", "ResNet18 Temp-Scaled"],
+                ["efficientnetb0_uncalibrated", "EfficientNetB0 Uncalibrated"],
+                ["efficientnetb0_calibrated", "EfficientNetB0 Temp-Scaled"],
+                ["ensemble_uncalibrated_mean", "Ensemble Uncalibrated Mean"],
+                ["ensemble_mean_of_calibrated", "Ensemble Mean of Calibrated"],
+                ["ensemble_independently_calibrated_prob", "Ensemble Independently Calibrated (Prob Power)"],
+                ["ensemble_independently_calibrated_logit", "Ensemble Independently Calibrated (Logit Mean)"],
+              ].map(([k, lbl]) => {
+                const m = calEns.models[k];
+                if (!m) return "";
+                return `
+                  <tr>
+                    <td>${esc(lbl)}</td>
+                    <td class="mono">${fmtNum(m.test?.ece, 4)}</td>
+                    <td class="mono">${fmtNum(m.test?.brier_score, 4)}</td>
+                    <td class="mono">${fmtNum(m.test?.nll, 4)}</td>
+                    <td class="mono">${fmtNum(m.val?.ece, 4)}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : ""}
+
+      ${calLoro.oof_metrics ? `
+        <div class="card-desc mono">
+          Track B Validation 8-Film LORO OOF Calibration:
+          Mean-of-Calibrated ECE=${fmtNum(calLoro.oof_metrics.ensemble_mean_of_oof_calibrated?.ece, 4)} (NLL=${fmtNum(calLoro.oof_metrics.ensemble_mean_of_oof_calibrated?.nll, 4)}) |
+          Indep-Calibrated ECE=${fmtNum(calLoro.oof_metrics.ensemble_independently_oof_calibrated?.ece, 4)} (NLL=${fmtNum(calLoro.oof_metrics.ensemble_independently_oof_calibrated?.nll, 4)})
+        </div>
+      ` : ""}
+
+      ${probe ? `
+        <div class="surface-card" style="background:var(--surface-subtle);">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div>
+              <h3 class="card-title">5-Fold StratifiedGroupKFold Frozen-Embedding Probe (29 Radiographs)</h3>
+              <p class="card-desc">${esc(probe.note || "")}</p>
+            </div>
+            <span class="tag tag-POTENTIAL_DEFECT">DIAGNOSTIC ONLY</span>
+          </div>
+          <div class="card-desc mono">
+            OOF Dual Probe Acc: ${pct(probe.oof_summary?.dual_probe?.accuracy, 2)} | Macro-F1: ${fmtNum(probe.oof_summary?.dual_probe?.macro_f1, 4)} |
+            Fold Mean&plusmn;Std: ${pct(probe.oof_summary?.fold_acc_mean_std?.dual?.[0], 1)} &plusmn; ${pct(probe.oof_summary?.fold_acc_mean_std?.dual?.[1], 1)}
+          </div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
 function renderModelPerformancePage() {
   const cmp = state.compareData;
   const live = state.analyticsData?.live_database || {};
@@ -672,6 +948,7 @@ function renderModelPerformancePage() {
   const valBase = cmp?.validation_baseline;
   const cal = cmp?.calibration_summary;
   const rocs = cmp?.roc_curves_test;
+  const groupedCv = cmp?.grouped_cv || state.analyticsData?.grouped_cv;
 
   if (!base) {
     return `
@@ -683,8 +960,10 @@ function renderModelPerformancePage() {
   return `
     ${PageHeader({
       title: "Model Performance",
-      subtitle: "Separated Validation, Held-Out Test (6 source radiographs), and Live Operational metrics.",
+      subtitle: "Separated Validation, Held-Out Test (6 source radiographs), Track B Grouped CV, and Live Operational metrics.",
     })}
+
+    ${NonCertificationNotice({ compact: true })}
 
     <div class="notice-bar">
       <strong>Evaluation Scope Notice:</strong> ${esc(cmp.test_population_limitation)}
@@ -693,13 +972,14 @@ function renderModelPerformancePage() {
     <div class="tabs-inline">
       <button class="tab-link ${state.performanceTab === "test" ? "active" : ""}" data-perf-tab="test" type="button">Held-Out Test Split (N=${base.n_test})</button>
       <button class="tab-link ${state.performanceTab === "validation" ? "active" : ""}" data-perf-tab="validation" type="button">Validation Split (N=${base.n_val})</button>
+      <button class="tab-link ${state.performanceTab === "grouped" ? "active" : ""}" data-perf-tab="grouped" type="button">Track B: Grouped CV &amp; CIs (E11)</button>
       <button class="tab-link ${state.performanceTab === "live" ? "active" : ""}" data-perf-tab="live" type="button">Live Operational Telemetry</button>
     </div>
 
     ${state.performanceTab === "test" ? `
       <section class="surface-card">
         <div class="card-header">
-          <div><h2 class="card-title">Held-Out Test Classification &amp; Calibration Summary</h2><p class="card-desc">Evaluated strictly on untouched RIAWELC-RS test split (N=${base.n_test})</p></div>
+          <div><h2 class="card-title">Held-Out Test Classification &amp; Calibration Summary</h2><p class="card-desc">Evaluated strictly on untouched RIAWELC-RS test split (N=${base.n_test}, 6 source radiographs)</p></div>
         </div>
         <div class="table-wrap">
           <table>
@@ -729,8 +1009,8 @@ function renderModelPerformancePage() {
                 <td class="mono">${pct(base.dual_consensus.balanced_accuracy, 2)}</td>
                 <td class="mono">${fmtNum(base.dual_consensus.macro_f1, 4)}</td>
                 <td class="mono">${pct(base.dual_consensus.macro_recall, 2)}</td>
-                <td class="mono">—</td>
-                <td class="mono">—</td>
+                <td class="mono">${groupedCv?.calibration_track_a_and_ensemble?.models?.ensemble_mean_of_calibrated ? fmtNum(groupedCv.calibration_track_a_and_ensemble.models.ensemble_mean_of_calibrated.test.ece, 4) : "—"}</td>
+                <td class="mono">${groupedCv?.calibration_track_a_and_ensemble?.models?.ensemble_mean_of_calibrated ? fmtNum(groupedCv.calibration_track_a_and_ensemble.models.ensemble_mean_of_calibrated.test.nll, 4) : "—"}</td>
               </tr>
             </tbody>
           </table>
@@ -801,6 +1081,13 @@ function renderModelPerformancePage() {
       </section>
     ` : ""}
 
+    ${state.performanceTab === "grouped" ? `
+      <section class="surface-card">
+        <div class="card-header"><div><h2 class="card-title">Track A vs. Track B Grouped Evaluation &amp; Uncertainty (E11)</h2><p class="card-desc">6-radiograph cluster bootstrap CIs, Leave-One-Radiograph-Out (LORO), and ensemble calibration</p></div></div>
+        ${renderGroupedCvSection(groupedCv)}
+      </section>
+    ` : ""}
+
     ${state.performanceTab === "live" ? `
       <section class="surface-card">
         <div class="card-header"><div><h2 class="card-title">Live Model Sizes &amp; Operational Latency</h2><p class="card-desc">Measured directly from deployed model files and live SQLite inspection records (N=${live.total_inspections ?? 0})</p></div></div>
@@ -816,7 +1103,7 @@ function renderModelPerformancePage() {
                     <td>${esc(m.framework)}</td>
                     <td class="mono">${esc(m.device)}</td>
                     <td class="mono">${m.file_size_mb ? `${m.file_size_mb} MB` : "—"}</td>
-                    <td class="mono">${lat !== null && lat !== undefined ? `${lat} ms` : "Run live inspection"}</td>
+                    <td class="mono">${lat !== null && lat !== undefined ? `${lat} ms` : "Awaiting live inspection"}</td>
                     <td><span class="tag ${m.loaded ? "tag-ok" : "tag-HUMAN_REVIEW"}">${m.loaded ? "LOADED" : "ERROR"}</span></td>
                   </tr>
                 `;
@@ -825,6 +1112,7 @@ function renderModelPerformancePage() {
           </table>
         </div>
       </section>
+      ${renderLiveTelemetryBlock(live, models.filter((m) => m.loaded).length)}
     ` : ""}
   `;
 }
@@ -837,17 +1125,216 @@ function renderResearchAnalyticsPage() {
   const base = a?.baseline;
   const cal = a?.calibration;
   const sel = a?.selective_prediction;
+  const mc = a?.matched_coverage?.selectors ? a.matched_coverage : null;
+  const abl = a?.ablation?.ablation_table ? a.ablation : null;
+  const twoSt = a?.two_stage_screening?.stage_a_defect_screening ? a.two_stage_screening : null;
+  const dsAudit = a?.domain_shift?.all_29_source_groups ? a.domain_shift : null;
+  const dsDet = a?.patch_domain_shift_detector?.test_detection_metrics ? a.patch_domain_shift_detector : null;
+  const gcv = a?.grouped_cv?.track_a_vs_cluster_bootstrap_ci ? a.grouped_cv : null;
   const rob = a?.robustness;
+  const stab = a?.stability;
+  const errAn = a?.error_analysis;
 
   return `
     ${PageHeader({
       title: "Research Analytics",
-      subtitle: "Quality-Gated Selective Ensemble (QGSE) evidence: image quality, disagreement, calibration, selective risk-coverage, and robustness.",
+      subtitle: "Quality-Gated Selective Ensemble (QGSE) evidence: matched coverage, RRT-30R shift, Group-CV CIs, two-stage screening, and U-Net ablation.",
     })}
+    ${NonCertificationNotice({ compact: true })}
 
     <section class="surface-card">
       <div class="card-header">
-        <div><h2 class="card-title">1. Image-Quality Analysis (Non-Neural Vector Q)</h2><p class="card-desc">Distributions across RIAWELC-RS test split (N=2,729) and validation-derived tier counts</p></div>
+        <div><h2 class="card-title">1. Matched-Coverage Selective Comparison (E8: 50%&ndash;90% Coverage)</h2><p class="card-desc">Fair comparison at identical acceptance coverage levels on RIAWELC-RS test split (N=2,729)</p></div>
+      </div>
+      ${mc ? `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="chart-wrap"><canvas id="matchedCovChart" class="chart-canvas"></canvas></div>
+          <div class="chart-wrap"><canvas id="matchedF1Chart" class="chart-canvas"></canvas></div>
+        </div>
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead>
+              <tr>
+                <th>Selector</th>
+                ${(mc.coverage_levels || [0.5, 0.6, 0.7, 0.8, 0.9]).map((c) => `<th>Acc @ ${Math.round(c * 100)}%</th>`).join("")}
+                <th>False Clear @ 80%</th>
+                <th>No-Defect Cov @ 80%</th>
+                <th>Cluster 95% CI @ 80%</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.entries(mc.selectors).map(([name, rows]) => {
+                const r80 = rows.find((x) => Math.abs((x.target_coverage ?? x.coverage) - 0.8) < 0.02);
+                const ci80 = r80?.cluster_acc_ci95;
+                return `
+                  <tr>
+                    <td><strong>${esc(name)}</strong></td>
+                    ${rows.map((r) => `<td class="mono">${pct(r.accepted_accuracy, 2)}</td>`).join("")}
+                    <td class="mono">${r80 ? pct(r80.false_clear_rate_among_defects, 2) : "—"}</td>
+                    <td class="mono">${r80?.per_class_coverage?.no_defect !== undefined ? pct(r80.per_class_coverage.no_defect, 1) : "—"}</td>
+                    <td class="mono">${ci80 ? `[${pct(ci80[0], 1)}, ${pct(ci80[1], 1)}]` : "—"}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : EmptyState({ title: "Matched-Coverage Results Pending", message: "Run experiments/selective_prediction/run_e8_e9_e10_e12.py to generate matched_coverage_e8.json." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">2. Full QGSE Component Ablation &amp; U-Net Role Audit (E10)</h2><p class="card-desc">Verifying whether U-Net hard gating adds classification value vs. non-gating visual evidence</p></div>
+      </div>
+      ${abl ? `
+        ${abl.unet_hard_gate_audit ? `
+          <div class="notice-bar" style="margin-bottom:12px;">
+            <strong>U-Net Hard-Gate Audit:</strong>
+            Val extra deferrals: <span class="mono">${abl.unet_hard_gate_audit.validation?.extra_cases_flagged_by_unet_gate ?? "—"}</span>
+            (no_defect false alarm <span class="mono">${pct(abl.unet_hard_gate_audit.validation?.false_alarm_rate_on_nodefect, 2)}</span>) |
+            Test extra deferrals: <span class="mono">${abl.unet_hard_gate_audit.testing?.extra_cases_flagged_by_unet_gate ?? "—"}</span>
+            (no_defect false alarm <span class="mono">${pct(abl.unet_hard_gate_audit.testing?.false_alarm_rate_on_nodefect, 2)}</span>).
+            ${esc(abl.unet_hard_gate_audit.conclusion || "")}
+          </div>
+        ` : ""}
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>Ablation Variant</th><th>Coverage</th><th>Review</th><th>Accepted Acc</th><th>Cluster 95% CI</th><th>Macro F1</th><th>False Clear (Defects)</th></tr></thead>
+            <tbody>
+              ${abl.ablation_table.map((row) => `
+                <tr>
+                  <td>${esc(row.variant)}</td>
+                  <td class="mono">${pct(row.coverage, 2)}</td>
+                  <td class="mono">${pct(row.review_rate, 2)}</td>
+                  <td class="mono">${pct(row.accepted_accuracy, 2)}</td>
+                  <td class="mono">${row.cluster_acc_ci95 ? `[${pct(row.cluster_acc_ci95[0], 1)}, ${pct(row.cluster_acc_ci95[1], 1)}]` : "—"}</td>
+                  <td class="mono">${row.accepted_macro_f1 !== undefined ? fmtNum(row.accepted_macro_f1, 4) : "—"}</td>
+                  <td class="mono">${pct(row.false_clear_rate_among_defects ?? row.defect_miss_rate, 2)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+        ${sel?.risk_coverage_curves ? `<div class="chart-wrap" style="margin-top:14px;"><canvas id="rcChart" class="chart-canvas"></canvas></div>` : ""}
+      ` : sel?.ablation_table ? `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="chart-wrap"><canvas id="rcChart" class="chart-canvas"></canvas></div>
+          <div class="table-wrap">
+            <table class="compact-table">
+              <thead><tr><th>QGSE Variant</th><th>Coverage</th><th>Review</th><th>Accepted Acc</th><th>Miss Rate</th></tr></thead>
+              <tbody>
+                ${sel.ablation_table.map((row) => `
+                  <tr>
+                    <td>${esc(row.variant)}</td>
+                    <td class="mono">${pct(row.coverage, 2)}</td>
+                    <td class="mono">${pct(row.review_rate, 2)}</td>
+                    <td class="mono">${pct(row.accepted_accuracy, 2)}</td>
+                    <td class="mono">${pct(row.defect_miss_rate, 2)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : EmptyState({ title: "Ablation Results Pending", message: "Run experiments/selective_prediction/run_e8_e9_e10_e12.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">3. Two-Stage P(defect) Screening &amp; Candidate Class Sets (E9)</h2><p class="card-desc">Separating defect vs. no_defect screening from Crack / Lack of Penetration subtype ambiguity</p></div>
+      </div>
+      ${twoSt ? `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="chart-wrap"><canvas id="twoStageChart" class="chart-canvas"></canvas></div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="surface-card" style="background:var(--surface-subtle);">
+              <div class="metric-label">Stage A &middot; Binary Defect Screening</div>
+              <div class="mono" style="font-size:12px; margin-top:4px;">
+                Val AUROC=${fmtNum(twoSt.stage_a_defect_screening.validation?.auroc, 4)} / AUPRC=${fmtNum(twoSt.stage_a_defect_screening.validation?.auprc, 4)}<br/>
+                Test AUROC=${fmtNum(twoSt.stage_a_defect_screening.testing?.auroc, 4)} / AUPRC=${fmtNum(twoSt.stage_a_defect_screening.testing?.auprc, 4)}
+              </div>
+            </div>
+            ${twoSt.stage_b_subtype_analysis ? `
+              <div class="surface-card" style="background:var(--surface-subtle);">
+                <div class="metric-label">Stage B &middot; Subtype &amp; Candidate Sets</div>
+                <div class="mono" style="font-size:12px; margin-top:4px;">
+                  Crack/LOP share of subtype errors: ${pct(twoSt.stage_b_subtype_analysis.crack_lop_share_of_subtype_errors, 1)} (${twoSt.stage_b_subtype_analysis.crack_lop_confusion_errors}/${twoSt.stage_b_subtype_analysis.total_subtype_errors})<br/>
+                  Top-1 Test Acc: ${pct(twoSt.candidate_class_sets?.test_top1_accuracy, 2)} &rarr; Candidate-Set Cov: ${pct(twoSt.candidate_class_sets?.test_candidate_set_coverage, 2)}<br/>
+                  RRT-30R Top-1 Acc: ${pct(twoSt.candidate_class_sets?.rrt30r_top1_accuracy, 2)} &rarr; Candidate-Set Cov: ${pct(twoSt.candidate_class_sets?.rrt30r_candidate_set_coverage, 2)}
+                </div>
+              </div>
+            ` : ""}
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>P(defect) Threshold (Test)</th><th>Sensitivity (Defect Recall)</th><th>Specificity (No-Defect)</th><th>Missed Defects (FN)</th><th>False Clear Rate</th></tr></thead>
+            <tbody>
+              ${(twoSt.stage_a_defect_screening.testing?.threshold_sweep || []).map((r) => `
+                <tr>
+                  <td class="mono">${fmtNum(r.threshold, 2)}</td>
+                  <td class="mono">${pct(r.sensitivity_defect_recall, 2)}</td>
+                  <td class="mono">${pct(r.specificity_nodefect, 2)}</td>
+                  <td class="mono">${r.fn_missed_defects}</td>
+                  <td class="mono">${pct(r.false_clear_rate_among_clears, 2)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : EmptyState({ title: "Two-Stage Screening Results Pending", message: "Run experiments/selective_prediction/run_e8_e9_e10_e12.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">4. RRT-30R Source-Radiograph Shift &amp; Patch Domain-Shift Detector (E2 &amp; E7)</h2><p class="card-desc">Per-radiograph accuracy, LOP&rarr;Crack confusion, and training-fitted embedding shift detection</p></div>
+      </div>
+      ${dsAudit || dsDet ? `
+        ${dsAudit?.rrt30r_deep_dive ? `
+          <div class="notice-bar" style="margin-bottom:12px;">
+            <strong>RRT-30R Deep Dive (N=${dsAudit.rrt30r_deep_dive.n_patches}):</strong>
+            LOP&rarr;Crack consensus errors: <span class="mono">${dsAudit.rrt30r_deep_dive.lop_to_crack_consensus}</span>
+            (${pct(dsAudit.rrt30r_deep_dive.share_of_all_lop_to_crack_errors, 1)} of all test LOP&rarr;Crack errors;
+            ${pct(dsAudit.rrt30r_deep_dive.share_of_all_test_errors, 1)} of all test errors).
+            ${dsDet?.test_detection_metrics ? ` | <strong>E7 Detector (Train-Fit):</strong> RRT-30R vs other test AUROC=<span class="mono">${fmtNum(dsDet.test_detection_metrics.rrt30r_vs_other_test_auroc_combined, 3)}</span>, RRT-30R TPR@val-p95=<span class="mono">${pct(dsDet.test_detection_metrics.rrt30r_tpr_at_val_p95, 1)}</span> (other FPR=<span class="mono">${pct(dsDet.test_detection_metrics.other_test_fpr_at_val_p95, 1)}</span>).` : ""}
+          </div>
+        ` : ""}
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="chart-wrap"><canvas id="rrtShiftChart" class="chart-canvas"></canvas></div>
+          <div class="table-wrap">
+            <table class="compact-table">
+              <thead><tr><th>Test Film</th><th>Patches</th><th>Consensus Acc</th><th>Mean JSD</th><th>Mean Shift Z</th><th>Flagged (&gt;p95)</th></tr></thead>
+              <tbody>
+                ${(dsDet?.per_test_radiograph || dsAudit?.all_29_source_groups?.testing || []).map((r) => {
+                  const gRow = (dsAudit?.all_29_source_groups?.testing || []).find((x) => x.source_radiograph === r.source_radiograph);
+                  return `
+                    <tr>
+                      <td class="mono"><strong>${esc(r.source_radiograph)}</strong></td>
+                      <td class="mono">${r.n_patches}</td>
+                      <td class="mono">${pct(r.consensus_acc ?? gRow?.classification?.consensus_acc, 2)}</td>
+                      <td class="mono">${fmtNum(gRow?.classification?.mean_jsd, 4)}</td>
+                      <td class="mono">${fmtNum(r.mean_combined_z ?? gRow?.domain_shift?.mean_combined_z, 3)}</td>
+                      <td class="mono">${r.flagged_moderate_rate !== undefined ? pct(r.flagged_moderate_rate, 1) : "—"}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : EmptyState({ title: "Domain-Shift & RRT-30R Analysis Pending", message: "Run experiments/domain_shift/analyze_rrt30r.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">5. Track A vs. Track B Grouped Evaluation &amp; Cluster CIs (E11)</h2><p class="card-desc">6-radiograph cluster bootstrap CIs, LORO sensitivity, and ensemble calibration comparison</p></div>
+      </div>
+      ${renderGroupedCvSection(gcv)}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">6. Image-Quality Analysis (Non-Neural Vector Q)</h2><p class="card-desc">Distributions across RIAWELC-RS test split (N=2,729) and validation-derived tier counts</p></div>
       </div>
       ${qhist ? `
         <div class="grid-3">
@@ -865,7 +1352,7 @@ function renderResearchAnalyticsPage() {
 
     <section class="surface-card">
       <div class="card-header">
-        <div><h2 class="card-title">2. Dual-Model Disagreement Analysis</h2><p class="card-desc">Agreement percentage, Jensen-Shannon divergence (JSD), and disagreement by class</p></div>
+        <div><h2 class="card-title">7. Dual-Model Disagreement Analysis (E4)</h2><p class="card-desc">Agreement percentage, Jensen-Shannon divergence (JSD), and disagreement by class</p></div>
       </div>
       ${base && disDist ? `
         <div class="grid-2">
@@ -874,13 +1361,14 @@ function renderResearchAnalyticsPage() {
         </div>
         <div style="margin-top:12px;" class="card-desc mono">
           Test Agreement Rate: ${pct(base.agreement_analysis.agreement_rate, 2)} | Error when agreeing: ${pct(base.agreement_analysis.agree_error_rate, 2)} | Error when disagreeing: ${pct(base.agreement_analysis.disagree_error_rate, 2)}
+          ${a.disagreement?.jsd_error_detection_auroc !== undefined ? ` | Error-Detection AUROC (JSD)=${fmtNum(a.disagreement.jsd_error_detection_auroc, 4)} | Ratio=${a.disagreement.disagree_vs_agree_error_ratio}x` : ""}
         </div>
       ` : EmptyState({ title: "Disagreement Analytics Not Generated", message: "Run experiments/run_experiments.py." })}
     </section>
 
     <section class="surface-card">
       <div class="card-header">
-        <div><h2 class="card-title">3. Probability Calibration (Temperature Scaling)</h2><p class="card-desc">Fitted on validation only (T_ResNet18=${cal?.resnet18_temperature ?? "—"}, T_EffNetB0=${cal?.efficientnetb0_temperature ?? "—"})</p></div>
+        <div><h2 class="card-title">8. Probability Calibration (Temperature Scaling, E3)</h2><p class="card-desc">Fitted on validation only (T_ResNet18=${cal?.resnet18_temperature ?? "—"}, T_EffNetB0=${cal?.efficientnetb0_temperature ?? "—"})</p></div>
       </div>
       ${cal ? `
         <div class="grid-2" style="margin-bottom:14px;">
@@ -901,34 +1389,7 @@ function renderResearchAnalyticsPage() {
 
     <section class="surface-card">
       <div class="card-header">
-        <div><h2 class="card-title">4. Selective Prediction &amp; QGSE Ablation (E7 &amp; E8)</h2><p class="card-desc">Risk-coverage trade-off and component-wise ablation on held-out test split (N=2,729)</p></div>
-      </div>
-      ${sel ? `
-        <div class="grid-2" style="margin-bottom:14px;">
-          <div class="chart-wrap"><canvas id="rcChart" class="chart-canvas"></canvas></div>
-          <div class="table-wrap">
-            <table class="compact-table">
-              <thead><tr><th>QGSE Variant</th><th>Coverage</th><th>Review</th><th>Accepted Acc</th><th>Miss Rate</th></tr></thead>
-              <tbody>
-                ${sel.ablation_table.map((row) => `
-                  <tr>
-                    <td>${esc(row.variant)}</td>
-                    <td class="mono">${pct(row.coverage, 2)}</td>
-                    <td class="mono">${pct(row.review_rate, 2)}</td>
-                    <td class="mono">${pct(row.accepted_accuracy, 2)}</td>
-                    <td class="mono">${pct(row.defect_miss_rate, 2)}</td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : EmptyState({ title: "Selective Prediction Data Missing", message: "Run experiments/run_experiments.py." })}
-    </section>
-
-    <section class="surface-card">
-      <div class="card-header">
-        <div><h2 class="card-title">5. Image-Quality Degradation Robustness (E5)</h2><p class="card-desc">Independent corruptions on all 2,729 test radiographs (clean archive unchanged)</p></div>
+        <div><h2 class="card-title">9. Image-Quality Degradation Robustness (E5)</h2><p class="card-desc">Independent corruptions on all 2,729 test radiographs (clean archive unchanged)</p></div>
       </div>
       ${rob ? `
         <div class="chart-wrap" style="margin-bottom:14px;"><canvas id="robChart" class="chart-canvas"></canvas></div>
@@ -951,6 +1412,76 @@ function renderResearchAnalyticsPage() {
         </div>
       ` : EmptyState({ title: "Robustness Experiment Not Executed", message: "Run experiments/run_robustness.py." })}
     </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">10. Perturbation Stability Analysis (E6)</h2><p class="card-desc">4 mild radiographic transformations across RIAWELC-RS test split (N=2,729)</p></div>
+      </div>
+      ${stab ? `
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="table-wrap">
+            <table class="compact-table">
+              <thead><tr><th>Stability Tier</th><th>Count</th><th>Share</th><th>Test Error Rate</th></tr></thead>
+              <tbody>
+                ${["stable", "moderate", "unstable"].map((tier) => {
+                  const row = stab.test_summary?.tier_breakdown?.[tier] || {};
+                  return `
+                    <tr>
+                      <td><span class="tag ${tier === "stable" ? "tag-ok" : tier === "moderate" ? "tag-POTENTIAL_DEFECT" : "tag-HUMAN_REVIEW"}">${esc(tier)}</span></td>
+                      <td class="mono">${row.count ?? "—"}</td>
+                      <td class="mono">${pct(row.fraction, 2)}</td>
+                      <td class="mono">${pct(row.error_rate, 2)}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table class="compact-table">
+              <thead><tr><th>Perturbation</th><th>Consensus Flip Rate</th><th>Flips</th><th>Error When Flipped</th></tr></thead>
+              <tbody>
+                ${(stab.per_perturbation || []).map((p) => `
+                  <tr>
+                    <td class="mono" style="font-size:12px;">${esc(p.perturbation)}</td>
+                    <td class="mono">${pct(p.consensus_flip_rate, 2)}</td>
+                    <td class="mono">${p.flip_count}</td>
+                    <td class="mono">${pct(p.error_rate_when_flipped, 2)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-desc mono">
+          Passed Stability Gate: ${stab.test_summary?.passed_stability_gate ?? "—"} (err ${pct(stab.test_summary?.error_rate_passed_stability, 2)}) |
+          Flagged Unstable/Moderate: ${stab.test_summary?.flagged_unstable_or_moderate ?? "—"} (err ${pct(stab.test_summary?.error_rate_flagged_instability, 2)})
+        </div>
+      ` : EmptyState({ title: "Stability Experiment Not Executed", message: "Run experiments/run_stability_and_errors.py." })}
+    </section>
+
+    <section class="surface-card">
+      <div class="card-header">
+        <div><h2 class="card-title">11. Systematic Test Error Analysis (E12)</h2><p class="card-desc">Held-out failure modes, RRT-30R shift errors, and Crack/LOP candidate-set recovery</p></div>
+      </div>
+      ${errAn ? `
+        <div class="table-wrap">
+          <table class="compact-table">
+            <thead><tr><th>Analysis Category</th><th>Count</th><th>Notes / Failure Pattern</th></tr></thead>
+            <tbody>
+              <tr><td>Correct Consensus Predictions</td><td class="mono">${errAn.categories.correct_predictions.count}</td><td>${pct(errAn.categories.correct_predictions.rate, 2)} of test set</td></tr>
+              <tr><td>Incorrect Consensus Predictions</td><td class="mono">${errAn.categories.incorrect_predictions.count}</td><td>Caught for Human Review: ${errAn.categories.incorrect_predictions.human_review_caught_count}</td></tr>
+              ${errAn.categories.rrt30r_domain_shift_errors ? `<tr><td>RRT-30R Domain-Shift Errors</td><td class="mono">${errAn.categories.rrt30r_domain_shift_errors.count}</td><td>Caught for Review: ${errAn.categories.rrt30r_domain_shift_errors.human_review_caught_count} | Candidate-Set Covered: ${errAn.categories.rrt30r_domain_shift_errors.candidate_set_covered_count}</td></tr>` : ""}
+              ${errAn.categories.candidate_set_crack_lop_cases ? `<tr><td>Ambiguous Candidate-Set Cases</td><td class="mono">${errAn.categories.candidate_set_crack_lop_cases.count}</td><td>Candidate-Set Coverage: ${pct(errAn.categories.candidate_set_crack_lop_cases.candidate_set_coverage_rate, 2)}</td></tr>` : ""}
+              <tr><td>High-Confidence Errors (&ge;75%)</td><td class="mono">${errAn.categories.high_confidence_errors.count}</td><td>Caught for Human Review: ${errAn.categories.high_confidence_errors.human_review_caught_count}</td></tr>
+              <tr><td>Dual-Model Disagreements</td><td class="mono">${errAn.categories.model_disagreement.count}</td><td>Group error rate: ${pct(errAn.categories.model_disagreement.error_rate_within_group, 2)}</td></tr>
+              <tr><td>Unstable / Moderate Predictions</td><td class="mono">${errAn.categories.unstable_predictions.count}</td><td>Group error rate: ${pct(errAn.categories.unstable_predictions.error_rate_within_group, 2)}</td></tr>
+              <tr><td>Low-Quality Inputs (Uncertain/Poor)</td><td class="mono">${errAn.categories.low_quality_inputs.count}</td><td>Group error rate: ${pct(errAn.categories.low_quality_inputs.error_rate_within_group, 2)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      ` : EmptyState({ title: "Error Analysis Not Generated", message: "Run experiments/run_stability_and_errors.py." })}
+    </section>
   `;
 }
 
@@ -960,11 +1491,17 @@ function renderModelConfigPage() {
   if (!cfg) {
     return `${PageHeader({ title: "Model Configuration", subtitle: "Read-only model contracts and validation-frozen thresholds." })}${LoadingState({ rows: 4 })}`;
   }
+  const ing = cfg.ingestion || {};
+  const qgse = cfg.qgse || {};
+  const dsCfg = cfg.domain_shift || {};
   return `
     ${PageHeader({
       title: "Model Configuration",
-      subtitle: "Verified model contracts, temperature scaling parameters, and validation-derived QGSE thresholds.",
+      subtitle: "Verified model contracts, patch ingestion bounds, temperature scaling, and validation-derived QGSE thresholds.",
     })}
+
+    ${PatchDomainBanner({ configData: cfg, patchContract: ing.patch_contract })}
+    ${NonCertificationNotice({ compact: true })}
 
     <section class="surface-card">
       <div class="card-header"><h2 class="card-title">Core Deep-Learning Models (Strictly 3)</h2></div>
@@ -993,30 +1530,34 @@ function renderModelConfigPage() {
 
     <div class="grid-2">
       <section class="surface-card">
-        <div class="card-header"><div><h2 class="card-title">Calibration &amp; QGSE Decision Thresholds</h2><p class="card-desc">${esc(cfg.qgse?.source || "")}</p></div></div>
+        <div class="card-header"><div><h2 class="card-title">Calibration &amp; QGSE Decision Thresholds</h2><p class="card-desc">${esc(qgse.source || "")}</p></div></div>
         <table class="compact-table">
           <tbody>
-            <tr><td>ResNet18 Temperature</td><td class="mono">${cfg.calibration?.resnet18_temperature}</td></tr>
-            <tr><td>EfficientNetB0 Temperature</td><td class="mono">${cfg.calibration?.efficientnetb0_temperature}</td></tr>
-            <tr><td>Min Calibrated Confidence</td><td class="mono">${cfg.qgse?.min_calibrated_confidence}</td></tr>
-            <tr><td>Min Probability Margin</td><td class="mono">${cfg.qgse?.min_probability_margin}</td></tr>
-            <tr><td>Max Predictive Entropy</td><td class="mono">${cfg.qgse?.max_predictive_entropy}</td></tr>
-            <tr><td>Max Jensen-Shannon Divergence</td><td class="mono">${cfg.qgse?.max_js_divergence}</td></tr>
-            <tr><td>Require Model Agreement</td><td class="mono">${cfg.qgse?.require_model_agreement_for_auto_prediction}</td></tr>
+            <tr><td>ResNet18 / EffNetB0 Temperature</td><td class="mono">${cfg.calibration?.resnet18_temperature} / ${cfg.calibration?.efficientnetb0_temperature}</td></tr>
+            <tr><td>Ensemble Combination / Calibrated</td><td class="mono">${esc(cfg.calibration?.ensemble_method || "mean_calibrated_probabilities")} / ${Boolean(cfg.calibration?.ensemble_calibration_applied)} (T=${cfg.calibration?.ensemble_temperature ?? 1.0})</td></tr>
+            <tr><td>Min Calibrated Confidence</td><td class="mono">${qgse.min_calibrated_confidence}</td></tr>
+            <tr><td>Min Probability Margin</td><td class="mono">${qgse.min_probability_margin}</td></tr>
+            <tr><td>Max Predictive Entropy / JSD</td><td class="mono">${qgse.max_predictive_entropy} / ${qgse.max_js_divergence}</td></tr>
+            <tr><td>Stage A P(defect) / False-Clear Guard</td><td class="mono">${qgse.stage_a_defect_threshold ?? 0.5} / ${qgse.stage_a_false_clear_guard_threshold ?? 0.25}</td></tr>
+            <tr><td>Require Model Agreement</td><td class="mono">${qgse.require_model_agreement_for_auto_prediction}</td></tr>
+            <tr><td>U-Net Hard Decision Gate</td><td class="mono">${Boolean(qgse.use_unet_as_hard_gate)} (${esc(qgse.unet_role || "supporting_visual_evidence_only")})</td></tr>
+            <tr><td>Stability Max Flip Rate / JSD</td><td class="mono">${cfg.stability?.max_flip_rate ?? 0.25} / ${cfg.stability?.max_mean_jsd ?? 0.06}</td></tr>
+            <tr><td>Domain-Shift Gate / Reference</td><td class="mono">${Boolean(qgse.enable_domain_shift_gate)} | ${esc(dsCfg.reference_stats_path || "—")}</td></tr>
           </tbody>
         </table>
       </section>
 
       <section class="surface-card">
-        <div class="card-header"><div><h2 class="card-title">Validation-Derived Image Quality Thresholds</h2><p class="card-desc">${esc(cfg.quality_thresholds?.source || "")}</p></div></div>
+        <div class="card-header"><div><h2 class="card-title">Quality Thresholds &amp; Patch Ingestion Contract</h2><p class="card-desc">${esc(cfg.quality_thresholds?.source || "")}</p></div></div>
         <table class="compact-table">
           <tbody>
+            <tr><td>Patch Dimensions (Min / Max)</td><td class="mono">${ing.min_width ?? 64}&times;${ing.min_height ?? 64} to ${ing.max_width ?? 512}&times;${ing.max_height ?? 512} px</td></tr>
+            <tr><td>Max File Size / Magic Bytes</td><td class="mono">${ing.max_file_size_mb ?? 10} MB / enforced=${Boolean(ing.enforce_magic_bytes ?? true)}</td></tr>
             <tr><td>Blur Poor / Acceptable</td><td class="mono">&lt; ${cfg.quality_thresholds?.blur_laplacian_var_poor} / &lt; ${cfg.quality_thresholds?.blur_laplacian_var_acceptable}</td></tr>
             <tr><td>Contrast Poor / Acceptable</td><td class="mono">&lt; ${cfg.quality_thresholds?.contrast_std_poor} / &lt; ${cfg.quality_thresholds?.contrast_std_acceptable}</td></tr>
             <tr><td>Noise &sigma; Acceptable / Poor</td><td class="mono">&gt; ${cfg.quality_thresholds?.noise_sigma_acceptable} / &gt; ${cfg.quality_thresholds?.noise_sigma_poor}</td></tr>
             <tr><td>Brightness Range</td><td class="mono">${cfg.quality_thresholds?.brightness_mean_low} – ${cfg.quality_thresholds?.brightness_mean_high}</td></tr>
-            <tr><td>Clipping Fraction Poor</td><td class="mono">&gt; ${cfg.quality_thresholds?.clipping_fraction_poor}</td></tr>
-            <tr><td>Minimum Resolution</td><td class="mono">${cfg.quality_thresholds?.min_resolution} px</td></tr>
+            <tr><td>Clipping Fraction Poor / Min Res</td><td class="mono">&gt; ${cfg.quality_thresholds?.clipping_fraction_poor} / ${cfg.quality_thresholds?.min_resolution} px</td></tr>
           </tbody>
         </table>
       </section>
@@ -1042,6 +1583,10 @@ function renderSettingsPage() {
         <label style="display:flex; justify-content:space-between; align-items:center;">
           <span>Enable U-Net segmentation by default</span>
           <input type="checkbox" id="setSeg" ${s.defaultSegmentation ? "checked" : ""} />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Enable Perturbation Stability test by default</span>
+          <input type="checkbox" id="setStability" ${s.defaultStability ? "checked" : ""} />
         </label>
         <label style="display:flex; justify-content:space-between; align-items:center;">
           <span>Open radiograph viewer in Synchronized Compare mode</span>
@@ -1097,6 +1642,86 @@ function hydrateCharts() {
 
   if (state.route === "analytics" && state.analyticsData) {
     const a = state.analyticsData;
+    if (a.matched_coverage?.selectors) {
+      const mcColors = ["#94a3b8", "#64748b", "#477A92", "#292F32", "#B47A29", "#31775B", "#D46E3E"];
+      const sels = Object.entries(a.matched_coverage.selectors);
+      const allAccs = sels.flatMap(([, rows]) => rows.map((r) => r.accepted_accuracy)).filter((v) => v !== undefined);
+      const allF1s = sels.flatMap(([, rows]) => rows.map((r) => r.accepted_macro_f1)).filter((v) => v !== undefined);
+      const accMin = allAccs.length ? Math.max(0, Math.floor((Math.min(...allAccs) - 0.03) * 20) / 20) : 0.75;
+      const accMax = allAccs.length ? Math.min(1, Math.ceil((Math.max(...allAccs) + 0.02) * 20) / 20) : 1.0;
+      const f1Min = allF1s.length ? Math.max(0, Math.floor((Math.min(...allF1s) - 0.03) * 20) / 20) : 0.70;
+      const f1Max = allF1s.length ? Math.min(1, Math.ceil((Math.max(...allF1s) + 0.02) * 20) / 20) : 1.0;
+
+      renderLinePlot(
+        document.getElementById("matchedCovChart"),
+        sels.map(([name, rows], idx) => ({
+          label: name,
+          points: rows.map((r) => [r.target_coverage ?? r.coverage, r.accepted_accuracy]),
+          color: mcColors[idx % mcColors.length],
+          pointRadius: name.includes("Improved") ? 6 : 3.5,
+        })),
+        {
+          title: "E8: Matched-Coverage Accepted Accuracy",
+          xLabel: "Matched Coverage",
+          yLabel: "Accepted Accuracy",
+          yMin: accMin,
+          yMax: accMax,
+          xTicks: (a.matched_coverage.coverage_levels || [0.5, 0.6, 0.7, 0.8, 0.9]).map((c) => [c, `${Math.round(c * 100)}%`]),
+        }
+      );
+      renderLinePlot(
+        document.getElementById("matchedF1Chart"),
+        sels.map(([name, rows], idx) => ({
+          label: name,
+          points: rows.map((r) => [r.target_coverage ?? r.coverage, r.accepted_macro_f1]),
+          color: mcColors[idx % mcColors.length],
+          pointRadius: name.includes("Improved") ? 6 : 3.5,
+        })),
+        {
+          title: "E8: Matched-Coverage Accepted Macro-F1",
+          xLabel: "Matched Coverage",
+          yLabel: "Accepted Macro-F1",
+          yMin: f1Min,
+          yMax: f1Max,
+          xTicks: (a.matched_coverage.coverage_levels || [0.5, 0.6, 0.7, 0.8, 0.9]).map((c) => [c, `${Math.round(c * 100)}%`]),
+        }
+      );
+    }
+    if (a.two_stage_screening?.stage_a_defect_screening?.testing?.threshold_sweep) {
+      const sweep = a.two_stage_screening.stage_a_defect_screening.testing.threshold_sweep;
+      const vals = sweep.flatMap((r) => [r.sensitivity_defect_recall, r.specificity_nodefect]).filter((v) => v !== undefined);
+      const tsMin = vals.length ? Math.max(0, Math.floor((Math.min(...vals) - 0.03) * 20) / 20) : 0.7;
+      renderLinePlot(
+        document.getElementById("twoStageChart"),
+        [
+          { label: "Defect Recall (Sensitivity)", points: sweep.map((r) => [r.threshold, r.sensitivity_defect_recall]), color: "#D46E3E", pointRadius: 4 },
+          { label: "No-Defect Specificity", points: sweep.map((r) => [r.threshold, r.specificity_nodefect]), color: "#477A92", pointRadius: 4 },
+        ],
+        {
+          title: "E9 Stage A: P(defect) Sensitivity vs. Specificity",
+          xLabel: "P(defect) Threshold",
+          yLabel: "Rate",
+          yMin: tsMin,
+          yMax: 1.0,
+        }
+      );
+    }
+    if (a.patch_domain_shift_detector?.per_test_radiograph || a.domain_shift?.all_29_source_groups?.testing) {
+      const radRows = a.patch_domain_shift_detector?.per_test_radiograph || a.domain_shift.all_29_source_groups.testing;
+      renderBarChart(
+        document.getElementById("rrtShiftChart"),
+        radRows.map((r) => ({
+          label: r.source_radiograph,
+          value: Number(((r.consensus_acc ?? r.classification?.consensus_acc ?? 0) * 100).toFixed(1)),
+          color: r.source_radiograph === "RRT-30R" ? "#B94E49" : "#31775B",
+        })),
+        {
+          title: "E2/E7: Test Accuracy (%) by Source Radiograph",
+          xLabel: "Source Radiograph (K=6)",
+          yLabel: "Accuracy (%)",
+        }
+      );
+    }
     if (a.test_quality_histograms) {
       const h = a.test_quality_histograms;
       renderBarChart(document.getElementById("qBlurChart"), h.blur.map((x) => ({ label: x.range, value: x.count })), {
@@ -1192,6 +1817,7 @@ function wireRouteEvents() {
 
   document.getElementById("optGradcamChk")?.addEventListener("change", (e) => { state.optGradcam = e.target.checked; });
   document.getElementById("optSegChk")?.addEventListener("change", (e) => { state.optSegmentation = e.target.checked; });
+  document.getElementById("optStabilityChk")?.addEventListener("change", (e) => { state.optStability = e.target.checked; });
   document.getElementById("clearQueueBtn")?.addEventListener("click", () => {
     state.queuedFiles.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
     state.queuedFiles = [];
@@ -1350,21 +1976,17 @@ function wireRouteEvents() {
     });
   });
 
-  // Synchronized Mouse Drag Pan & Wheel Zoom
+  // Synchronized Mouse Drag Pan & Wheel Zoom (global drag listeners registered once below)
   root.querySelectorAll(".viewer-pane").forEach((pane) => {
-    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
     pane.addEventListener("mousedown", (e) => {
-      dragging = true;
-      sx = e.clientX; sy = e.clientY;
-      ox = state.viewer.panX; oy = state.viewer.panY;
+      state.viewerDrag = {
+        active: true,
+        sx: e.clientX,
+        sy: e.clientY,
+        ox: state.viewer.panX,
+        oy: state.viewer.panY,
+      };
     });
-    window.addEventListener("mousemove", (e) => {
-      if (!dragging) return;
-      state.viewer.panX = ox + (e.clientX - sx);
-      state.viewer.panY = oy + (e.clientY - sy);
-      syncDomTransforms();
-    });
-    window.addEventListener("mouseup", () => { dragging = false; });
     pane.addEventListener("wheel", (e) => {
       e.preventDefault();
       const delta = e.deltaY < 0 ? 0.15 : -0.15;
@@ -1378,12 +2000,20 @@ function wireRouteEvents() {
     btn.addEventListener("click", async () => {
       if (!state.activeInspection) return;
       const status = btn.dataset.reviewAction;
+      const reviewer_name = document.getElementById("reviewerNameInput")?.value || "";
+      const reviewer_decision = document.getElementById("reviewerDecisionInput")?.value || "";
       const reviewer_notes = document.getElementById("reviewerNotesInput")?.value || "";
       try {
         const updated = await apiFetch(`/api/inspection/${encodeURIComponent(state.activeInspection.inspection_id)}/review`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status, reviewer_notes }),
+          body: JSON.stringify({
+            status,
+            human_review_status: status,
+            reviewer_name,
+            reviewer_decision,
+            reviewer_notes,
+          }),
         });
         state.activeInspection = updated;
         await Promise.all([
@@ -1412,6 +2042,7 @@ function wireRouteEvents() {
     const next = {
       defaultGradcam: document.getElementById("setGradcam").checked,
       defaultSegmentation: document.getElementById("setSeg").checked,
+      defaultStability: document.getElementById("setStability").checked,
       defaultCompareMode: document.getElementById("setCompare").checked,
       compactTables: document.getElementById("setCompact").checked,
       reducedMotion: document.getElementById("setReducedMotion").checked,
@@ -1420,6 +2051,7 @@ function wireRouteEvents() {
     state.settings = next;
     state.optGradcam = next.defaultGradcam;
     state.optSegmentation = next.defaultSegmentation;
+    state.optStability = next.defaultStability;
     state.viewer.overlayOpacity = next.defaultOverlayOpacity;
     state.viewer.compareSync = next.defaultCompareMode;
     saveSettings(next);
@@ -1467,6 +2099,20 @@ document.querySelectorAll("#sidebarNav .nav-item").forEach((btn) => {
 });
 document.getElementById("mobileNavBtn")?.addEventListener("click", () => {
   document.getElementById("sidebarNav")?.classList.toggle("open");
+});
+
+// Single global viewer drag handler (prevents listener accumulation across renders)
+window.addEventListener("mousemove", (e) => {
+  if (!state.viewerDrag.active) return;
+  state.viewer.panX = state.viewerDrag.ox + (e.clientX - state.viewerDrag.sx);
+  state.viewer.panY = state.viewerDrag.oy + (e.clientY - state.viewerDrag.sy);
+  const t = `translate(${state.viewer.panX}px, ${state.viewer.panY}px) scale(${state.viewer.zoom})`;
+  document.querySelectorAll("#workspaceRoot .viewer-transform-layer").forEach((el) => {
+    el.style.transform = t;
+  });
+});
+window.addEventListener("mouseup", () => {
+  state.viewerDrag.active = false;
 });
 
 refreshAll();

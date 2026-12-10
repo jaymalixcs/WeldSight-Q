@@ -1,0 +1,103 @@
+{
+  "experiment": "Experiment 6: Perturbation Prediction Stability",
+  "thresholds": {
+    "max_flip_rate": 0.25,
+    "max_mean_jsd": 0.06
+  },
+  "validation_probe": {
+    "n_samples": 400,
+    "stable_count": 393,
+    "unstable_or_moderate_count": 7,
+    "accuracy_when_stable": 0.9771,
+    "accuracy_when_unstable": 0.42857
+  },
+  "test_summary": {
+    "n_total": 2729,
+    "passed_stability_gate": 2584,
+    "flagged_unstable_or_moderate": 145,
+    "error_rate_passed_stability": 0.15867,
+    "error_rate_flagged_instability": 0.37241,
+    "mean_stability_score_correct": 0.96026,
+    "mean_stability_score_incorrect": 0.89386,
+    "mean_flip_rate_correct": 0.03974,
+    "mean_flip_rate_incorrect": 0.10614,
+    "mean_jsd_correct": 0.00333,
+    "mean_jsd_incorrect": 0.00531,
+    "tier_breakdown": {
+      "stable": {
+        "count": 2370,
+        "fraction": 0.86845,
+        "error_rate": 0.1481,
+        "accuracy": 0.8519
+      },
+      "moderate": {
+        "count": 214,
+        "fraction": 0.07842,
+        "error_rate": 0.2757,
+        "accuracy": 0.7243
+      },
+      "unstable": {
+        "count": 145,
+        "fraction": 0.05313,
+        "error_rate": 0.37241,
+        "accuracy": 0.62759
+      }
+    }
+  },
+  "per_true_class": {
+    "crack": {
+      "n_samples": 442,
+      "mean_stability_score": 0.85407,
+      "mean_flip_rate": 0.14593,
+      "mean_jsd_from_original": 0.00783,
+      "unstable_or_moderate_rate": 0.13575
+    },
+    "lack_of_penetration": {
+      "n_samples": 609,
+      "mean_stability_score": 0.88752,
+      "mean_flip_rate": 0.11248,
+      "mean_jsd_from_original": 0.00859,
+      "unstable_or_moderate_rate": 0.13136
+    },
+    "no_defect": {
+      "n_samples": 541,
+      "mean_stability_score": 0.99492,
+      "mean_flip_rate": 0.00508,
+      "mean_jsd_from_original": 0.00175,
+      "unstable_or_moderate_rate": 0.00555
+    },
+    "porosity": {
+      "n_samples": 1137,
+      "mean_stability_score": 0.99692,
+      "mean_flip_rate": 0.00308,
+      "mean_jsd_from_original": 0.00032,
+      "unstable_or_moderate_rate": 0.00176
+    }
+  },
+  "per_perturbation": [
+    {
+      "perturbation": "contrast_mild (0.90x)",
+      "consensus_flip_rate": 0.02931,
+      "flip_count": 80,
+      "error_rate_when_flipped": 0.4625
+    },
+    {
+      "perturbation": "noise_mild (sigma=4)",
+      "consensus_flip_rate": 0.09601,
+      "flip_count": 262,
+      "error_rate_when_flipped": 0.32061
+    },
+    {
+      "perturbation": "blur_mild (3x3, s=0.6)",
+      "consensus_flip_rate": 0.02785,
+      "flip_count": 76,
+      "error_rate_when_flipped": 0.42105
+    },
+    {
+      "perturbation": "brightness_mild (+12)",
+      "consensus_flip_rate": 0.05093,
+      "flip_count": 139,
+      "error_rate_when_flipped": 0.31655
+    }
+  ]
+}

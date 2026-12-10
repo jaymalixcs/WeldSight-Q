@@ -98,6 +98,11 @@ class UNetSegmentationAdapter:
             import keras
 
             gpus = tf.config.list_physical_devices("GPU")
+            for gpu in gpus:
+                try:
+                    tf.config.experimental.set_memory_growth(gpu, True)
+                except Exception:
+                    pass
             self.device_str = f"gpu:{len(gpus)}" if gpus else "cpu"
             self.model = keras.models.load_model(str(self.checkpoint_path), compile=False)
             self._infer_fn = tf.function(

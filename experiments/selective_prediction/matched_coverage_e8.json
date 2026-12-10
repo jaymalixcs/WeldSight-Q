@@ -1,0 +1,1007 @@
+{
+  "experiment": "E8: Exact Matched-Coverage Comparison (50%, 60%, 70%, 80%, 90%)",
+  "n_test": 2729,
+  "coverage_levels": [
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "selectors": {
+    "ResNet18 Confidence": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.92595,
+        "accepted_error_rate": 0.07405,
+        "accepted_macro_f1": 0.71854,
+        "per_class_coverage": {
+          "crack": 0.17195,
+          "lack_of_penetration": 0.19704,
+          "no_defect": 0.89279,
+          "porosity": 0.60246
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.91129,
+          0.93915
+        ],
+        "cluster_acc_ci95": [
+          0.75924,
+          1.0
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.90837,
+        "accepted_error_rate": 0.09163,
+        "accepted_macro_f1": 0.74038,
+        "per_class_coverage": {
+          "crack": 0.23077,
+          "lack_of_penetration": 0.32348,
+          "no_defect": 0.94085,
+          "porosity": 0.72911
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.89371,
+          0.92181
+        ],
+        "cluster_acc_ci95": [
+          0.71537,
+          1.0
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.88796,
+        "accepted_error_rate": 0.11204,
+        "accepted_macro_f1": 0.74182,
+        "per_class_coverage": {
+          "crack": 0.31674,
+          "lack_of_penetration": 0.46798,
+          "no_defect": 0.98152,
+          "porosity": 0.83905
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.87435,
+          0.90209
+        ],
+        "cluster_acc_ci95": [
+          0.66945,
+          0.99931
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.86899,
+        "accepted_error_rate": 0.13101,
+        "accepted_macro_f1": 0.74908,
+        "per_class_coverage": {
+          "crack": 0.40498,
+          "lack_of_penetration": 0.64696,
+          "no_defect": 0.99445,
+          "porosity": 0.94283
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00061,
+        "false_clear_rate_among_clears": 0.00186,
+        "patch_acc_ci95": [
+          0.85479,
+          0.88319
+        ],
+        "cluster_acc_ci95": [
+          0.66909,
+          0.99502
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.83917,
+        "accepted_error_rate": 0.16083,
+        "accepted_macro_f1": 0.75118,
+        "per_class_coverage": {
+          "crack": 0.61991,
+          "lack_of_penetration": 0.8555,
+          "no_defect": 1.0,
+          "porosity": 0.98505
+        },
+        "false_clear_count": 4,
+        "false_clear_rate_among_defects": 0.00209,
+        "false_clear_rate_among_clears": 0.00734,
+        "patch_acc_ci95": [
+          0.8245,
+          0.85383
+        ],
+        "cluster_acc_ci95": [
+          0.59939,
+          0.9788
+        ],
+        "target_coverage": 0.9
+      }
+    ],
+    "EfficientNetB0 Confidence": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.94062,
+        "accepted_error_rate": 0.05938,
+        "accepted_macro_f1": 0.71311,
+        "per_class_coverage": {
+          "crack": 0.12896,
+          "lack_of_penetration": 0.14943,
+          "no_defect": 0.28281,
+          "porosity": 0.93492
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.92742,
+          0.95308
+        ],
+        "cluster_acc_ci95": [
+          0.80369,
+          0.99925
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.92731,
+        "accepted_error_rate": 0.07269,
+        "accepted_macro_f1": 0.71858,
+        "per_class_coverage": {
+          "crack": 0.17195,
+          "lack_of_penetration": 0.22989,
+          "no_defect": 0.62477,
+          "porosity": 0.95251
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.91448,
+          0.94013
+        ],
+        "cluster_acc_ci95": [
+          0.77554,
+          0.99519
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.90576,
+        "accepted_error_rate": 0.09424,
+        "accepted_macro_f1": 0.7262,
+        "per_class_coverage": {
+          "crack": 0.24887,
+          "lack_of_penetration": 0.36782,
+          "no_defect": 0.87616,
+          "porosity": 0.96922
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.89267,
+          0.91832
+        ],
+        "cluster_acc_ci95": [
+          0.72519,
+          0.99532
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.87494,
+        "accepted_error_rate": 0.12506,
+        "accepted_macro_f1": 0.74673,
+        "per_class_coverage": {
+          "crack": 0.45023,
+          "lack_of_penetration": 0.57471,
+          "no_defect": 0.95194,
+          "porosity": 0.98417
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.86119,
+          0.88823
+        ],
+        "cluster_acc_ci95": [
+          0.69345,
+          0.99065
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.85016,
+        "accepted_error_rate": 0.14984,
+        "accepted_macro_f1": 0.76838,
+        "per_class_coverage": {
+          "crack": 0.72624,
+          "lack_of_penetration": 0.79803,
+          "no_defect": 0.96118,
+          "porosity": 0.99296
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00052,
+        "false_clear_rate_among_clears": 0.00192,
+        "patch_acc_ci95": [
+          0.83632,
+          0.86441
+        ],
+        "cluster_acc_ci95": [
+          0.6568,
+          0.9753
+        ],
+        "target_coverage": 0.9
+      }
+    ],
+    "Dual Confidence": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.93768,
+        "accepted_error_rate": 0.06232,
+        "accepted_macro_f1": 0.63786,
+        "per_class_coverage": {
+          "crack": 0.08371,
+          "lack_of_penetration": 0.14614,
+          "no_defect": 0.63401,
+          "porosity": 0.78716
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.92449,
+          0.95015
+        ],
+        "cluster_acc_ci95": [
+          0.77651,
+          1.0
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.91875,
+        "accepted_error_rate": 0.08125,
+        "accepted_macro_f1": 0.6491,
+        "per_class_coverage": {
+          "crack": 0.12217,
+          "lack_of_penetration": 0.23645,
+          "no_defect": 0.87246,
+          "porosity": 0.85048
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.90531,
+          0.93219
+        ],
+        "cluster_acc_ci95": [
+          0.7484,
+          0.99923
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.89162,
+        "accepted_error_rate": 0.10838,
+        "accepted_macro_f1": 0.67975,
+        "per_class_coverage": {
+          "crack": 0.22398,
+          "lack_of_penetration": 0.38588,
+          "no_defect": 0.9427,
+          "porosity": 0.93755
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.87749,
+          0.90628
+        ],
+        "cluster_acc_ci95": [
+          0.6875,
+          0.99654
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.86532,
+        "accepted_error_rate": 0.13468,
+        "accepted_macro_f1": 0.73103,
+        "per_class_coverage": {
+          "crack": 0.39593,
+          "lack_of_penetration": 0.61905,
+          "no_defect": 0.95933,
+          "porosity": 0.97801
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.85021,
+          0.87907
+        ],
+        "cluster_acc_ci95": [
+          0.66828,
+          0.99155
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.85179,
+        "accepted_error_rate": 0.14821,
+        "accepted_macro_f1": 0.76783,
+        "per_class_coverage": {
+          "crack": 0.67421,
+          "lack_of_penetration": 0.81117,
+          "no_defect": 0.98891,
+          "porosity": 0.99296
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00052,
+        "false_clear_rate_among_clears": 0.00187,
+        "patch_acc_ci95": [
+          0.83754,
+          0.86604
+        ],
+        "cluster_acc_ci95": [
+          0.62966,
+          0.97916
+        ],
+        "target_coverage": 0.9
+      }
+    ],
+    "Disagreement JSD": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.89956,
+        "accepted_error_rate": 0.10044,
+        "accepted_macro_f1": 0.67432,
+        "per_class_coverage": {
+          "crack": 0.13122,
+          "lack_of_penetration": 0.25944,
+          "no_defect": 0.48429,
+          "porosity": 0.77924
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.88416,
+          0.91496
+        ],
+        "cluster_acc_ci95": [
+          0.67918,
+          0.99905
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.88882,
+        "accepted_error_rate": 0.11118,
+        "accepted_macro_f1": 0.6708,
+        "per_class_coverage": {
+          "crack": 0.16516,
+          "lack_of_penetration": 0.34319,
+          "no_defect": 0.76895,
+          "porosity": 0.82586
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.87355,
+          0.90348
+        ],
+        "cluster_acc_ci95": [
+          0.6847,
+          0.99755
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.87906,
+        "accepted_error_rate": 0.12094,
+        "accepted_macro_f1": 0.69837,
+        "per_class_coverage": {
+          "crack": 0.26697,
+          "lack_of_penetration": 0.44992,
+          "no_defect": 0.92421,
+          "porosity": 0.89534
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.8644,
+          0.89319
+        ],
+        "cluster_acc_ci95": [
+          0.66942,
+          0.99461
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.85708,
+        "accepted_error_rate": 0.14292,
+        "accepted_macro_f1": 0.72477,
+        "per_class_coverage": {
+          "crack": 0.44796,
+          "lack_of_penetration": 0.62233,
+          "no_defect": 0.95194,
+          "porosity": 0.95954
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.84288,
+          0.87174
+        ],
+        "cluster_acc_ci95": [
+          0.66318,
+          0.98476
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.83958,
+        "accepted_error_rate": 0.16042,
+        "accepted_macro_f1": 0.75482,
+        "per_class_coverage": {
+          "crack": 0.70814,
+          "lack_of_penetration": 0.81773,
+          "no_defect": 0.96673,
+          "porosity": 0.98681
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00052,
+        "false_clear_rate_among_clears": 0.00191,
+        "patch_acc_ci95": [
+          0.82492,
+          0.85465
+        ],
+        "cluster_acc_ci95": [
+          0.62553,
+          0.97021
+        ],
+        "target_coverage": 0.9
+      }
+    ],
+    "Old U-Net-Gated QGSE": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.93255,
+        "accepted_error_rate": 0.06745,
+        "accepted_macro_f1": 0.64513,
+        "per_class_coverage": {
+          "crack": 0.0905,
+          "lack_of_penetration": 0.16092,
+          "no_defect": 0.64695,
+          "porosity": 0.77045
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.91862,
+          0.94575
+        ],
+        "cluster_acc_ci95": [
+          0.76104,
+          1.0
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.90959,
+        "accepted_error_rate": 0.09041,
+        "accepted_macro_f1": 0.65429,
+        "per_class_coverage": {
+          "crack": 0.13348,
+          "lack_of_penetration": 0.26765,
+          "no_defect": 0.86137,
+          "porosity": 0.83465
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.89493,
+          0.92303
+        ],
+        "cluster_acc_ci95": [
+          0.72166,
+          0.99922
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.88586,
+        "accepted_error_rate": 0.11414,
+        "accepted_macro_f1": 0.69453,
+        "per_class_coverage": {
+          "crack": 0.23077,
+          "lack_of_penetration": 0.42857,
+          "no_defect": 0.92052,
+          "porosity": 0.9226
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.87173,
+          0.9
+        ],
+        "cluster_acc_ci95": [
+          0.67034,
+          0.99651
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.86028,
+        "accepted_error_rate": 0.13972,
+        "accepted_macro_f1": 0.73838,
+        "per_class_coverage": {
+          "crack": 0.43665,
+          "lack_of_penetration": 0.65189,
+          "no_defect": 0.9353,
+          "porosity": 0.95602
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.84563,
+          0.87403
+        ],
+        "cluster_acc_ci95": [
+          0.65814,
+          0.99054
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.84487,
+        "accepted_error_rate": 0.15513,
+        "accepted_macro_f1": 0.76797,
+        "per_class_coverage": {
+          "crack": 0.72851,
+          "lack_of_penetration": 0.83251,
+          "no_defect": 0.97597,
+          "porosity": 0.96658
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00052,
+        "false_clear_rate_among_clears": 0.00189,
+        "patch_acc_ci95": [
+          0.83062,
+          0.85912
+        ],
+        "cluster_acc_ci95": [
+          0.62717,
+          0.97341
+        ],
+        "target_coverage": 0.9
+      }
+    ],
+    "No-U-Net QGSE": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.93255,
+        "accepted_error_rate": 0.06745,
+        "accepted_macro_f1": 0.64513,
+        "per_class_coverage": {
+          "crack": 0.0905,
+          "lack_of_penetration": 0.16092,
+          "no_defect": 0.64695,
+          "porosity": 0.77045
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.91862,
+          0.94575
+        ],
+        "cluster_acc_ci95": [
+          0.76062,
+          1.0
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.91081,
+        "accepted_error_rate": 0.08919,
+        "accepted_macro_f1": 0.65456,
+        "per_class_coverage": {
+          "crack": 0.13122,
+          "lack_of_penetration": 0.26437,
+          "no_defect": 0.878,
+          "porosity": 0.82938
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.89675,
+          0.92425
+        ],
+        "cluster_acc_ci95": [
+          0.726,
+          0.99923
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.88639,
+        "accepted_error_rate": 0.11361,
+        "accepted_macro_f1": 0.68867,
+        "per_class_coverage": {
+          "crack": 0.22851,
+          "lack_of_penetration": 0.41872,
+          "no_defect": 0.9464,
+          "porosity": 0.91645
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.87225,
+          0.90052
+        ],
+        "cluster_acc_ci95": [
+          0.67225,
+          0.99651
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.86166,
+        "accepted_error_rate": 0.13834,
+        "accepted_macro_f1": 0.73362,
+        "per_class_coverage": {
+          "crack": 0.42986,
+          "lack_of_penetration": 0.63218,
+          "no_defect": 0.96118,
+          "porosity": 0.9569
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.0006,
+        "false_clear_rate_among_clears": 0.00192,
+        "patch_acc_ci95": [
+          0.847,
+          0.87632
+        ],
+        "cluster_acc_ci95": [
+          0.66022,
+          0.99063
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.84446,
+        "accepted_error_rate": 0.15554,
+        "accepted_macro_f1": 0.76498,
+        "per_class_coverage": {
+          "crack": 0.73303,
+          "lack_of_penetration": 0.81938,
+          "no_defect": 0.98521,
+          "porosity": 0.96746
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00052,
+        "false_clear_rate_among_clears": 0.00187,
+        "patch_acc_ci95": [
+          0.82979,
+          0.85871
+        ],
+        "cluster_acc_ci95": [
+          0.6275,
+          0.97314
+        ],
+        "target_coverage": 0.9
+      }
+    ],
+    "Improved QGSE (Stability + Shift + 2-Stage)": [
+      {
+        "n_total": 2729,
+        "n_accepted": 1364,
+        "n_review": 1365,
+        "coverage": 0.49982,
+        "review_rate": 0.50018,
+        "accepted_accuracy": 0.93182,
+        "accepted_error_rate": 0.06818,
+        "accepted_macro_f1": 0.64141,
+        "per_class_coverage": {
+          "crack": 0.09276,
+          "lack_of_penetration": 0.16092,
+          "no_defect": 0.64325,
+          "porosity": 0.77133
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.91789,
+          0.94501
+        ],
+        "cluster_acc_ci95": [
+          0.75823,
+          1.0
+        ],
+        "target_coverage": 0.5
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1637,
+        "n_review": 1092,
+        "coverage": 0.59985,
+        "review_rate": 0.40015,
+        "accepted_accuracy": 0.90959,
+        "accepted_error_rate": 0.09041,
+        "accepted_macro_f1": 0.6472,
+        "per_class_coverage": {
+          "crack": 0.13348,
+          "lack_of_penetration": 0.26273,
+          "no_defect": 0.87431,
+          "porosity": 0.83113
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.89493,
+          0.92364
+        ],
+        "cluster_acc_ci95": [
+          0.72219,
+          0.99923
+        ],
+        "target_coverage": 0.6
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 1910,
+        "n_review": 819,
+        "coverage": 0.69989,
+        "review_rate": 0.30011,
+        "accepted_accuracy": 0.88639,
+        "accepted_error_rate": 0.11361,
+        "accepted_macro_f1": 0.68626,
+        "per_class_coverage": {
+          "crack": 0.22851,
+          "lack_of_penetration": 0.41544,
+          "no_defect": 0.9464,
+          "porosity": 0.91821
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.87225,
+          0.90052
+        ],
+        "cluster_acc_ci95": [
+          0.67225,
+          0.99652
+        ],
+        "target_coverage": 0.7
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2183,
+        "n_review": 546,
+        "coverage": 0.79993,
+        "review_rate": 0.20007,
+        "accepted_accuracy": 0.86212,
+        "accepted_error_rate": 0.13788,
+        "accepted_macro_f1": 0.73459,
+        "per_class_coverage": {
+          "crack": 0.42986,
+          "lack_of_penetration": 0.63383,
+          "no_defect": 0.96118,
+          "porosity": 0.95602
+        },
+        "false_clear_count": 0,
+        "false_clear_rate_among_defects": 0.0,
+        "false_clear_rate_among_clears": 0.0,
+        "patch_acc_ci95": [
+          0.84746,
+          0.87632
+        ],
+        "cluster_acc_ci95": [
+          0.66075,
+          0.99155
+        ],
+        "target_coverage": 0.8
+      },
+      {
+        "n_total": 2729,
+        "n_accepted": 2456,
+        "n_review": 273,
+        "coverage": 0.89996,
+        "review_rate": 0.10004,
+        "accepted_accuracy": 0.84324,
+        "accepted_error_rate": 0.15676,
+        "accepted_macro_f1": 0.76604,
+        "per_class_coverage": {
+          "crack": 0.74434,
+          "lack_of_penetration": 0.82759,
+          "no_defect": 0.96673,
+          "porosity": 0.96746
+        },
+        "false_clear_count": 1,
+        "false_clear_rate_among_defects": 0.00052,
+        "false_clear_rate_among_clears": 0.00191,
+        "patch_acc_ci95": [
+          0.82858,
+          0.85708
+        ],
+        "cluster_acc_ci95": [
+          0.62578,
+          0.97268
+        ],
+        "target_coverage": 0.9
+      }
+    ]
+  }
+}

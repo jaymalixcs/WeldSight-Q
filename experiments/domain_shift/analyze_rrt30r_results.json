@@ -1,0 +1,2189 @@
+{
+  "experiment": "E2: 29-Group Radiograph Audit & RRT-30R Domain Shift Deep Dive",
+  "dataset_note": "RIAWELC-RS v1.0.0 only; A80/S# filename tokens are undocumented in official release and not interpreted.",
+  "split_counts": {
+    "training": {
+      "n_patches": 15663,
+      "n_radiographs": 15
+    },
+    "validation": {
+      "n_patches": 3572,
+      "n_radiographs": 8
+    },
+    "testing": {
+      "n_patches": 2729,
+      "n_radiographs": 6
+    }
+  },
+  "rrt30r_deep_dive": {
+    "n_patches": 591,
+    "class_counts": {
+      "crack": 0,
+      "lack_of_penetration": 381,
+      "no_defect": 74,
+      "porosity": 136
+    },
+    "lop_to_crack_resnet18": 355,
+    "lop_to_crack_effnetb0": 305,
+    "lop_to_crack_consensus": 331,
+    "share_of_all_test_errors": 0.71336,
+    "share_of_all_lop_to_crack_errors": 0.87335,
+    "mean_confidence_on_rrt30r_errors": 0.9229,
+    "mean_jsd_on_rrt30r_errors": 0.0609
+  },
+  "dev_only_mitigation_investigation": {
+    "protocol": "Evaluated strictly on RIAWELC-RS dev splits (15 train + 8 val radiographs); test split untouched.",
+    "domain_shift_gating_on_val": {
+      "threshold_val_p95": 5.23085,
+      "val_flagged_count": 179,
+      "val_flagged_rate": 0.05011,
+      "val_acc_all": 0.9832,
+      "val_acc_accepted": 0.98232,
+      "val_acc_flagged": 1.0
+    },
+    "dev_grouped_concat_linear_probe_on_val_oof": {
+      "cnn_consensus_val_acc": 0.9832,
+      "cnn_consensus_val_macro_f1": 0.98071,
+      "concat_probe_val_oof_acc": 0.97032,
+      "concat_probe_val_oof_macro_f1": 0.9643,
+      "finding": "Because the 15 training radiographs already achieve ~97.9% accuracy on the 8 validation radiographs, re-weighting embeddings on dev folds produces negligible gain on ID validation, confirming that unseen radiograph shift (e.g., RRT-30R) is best mitigated at runtime via embedding-distance OOD flagging + two-stage P(defect) screening + Crack/LOP candidate sets rather than post-hoc threshold tuning."
+    }
+  },
+  "all_29_source_groups": {
+    "training": [
+      {
+        "source_radiograph": "RRT-09R",
+        "n_patches": 5,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 5,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 34.855,
+          "contrast_std": 12.699,
+          "noise_sigma": 0.247,
+          "brightness_mean": 140.1,
+          "dynamic_range_p95_p05": 41.2
+        },
+        "intensity_medians": {
+          "p05": 118.0,
+          "p50": 139.0,
+          "p95": 161.0,
+          "iqr": 20.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9849,
+          "mean_entropy": 0.0946,
+          "mean_jsd": 0.0115,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              5,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 14.891,
+          "mean_eff_mahalanobis": 22.076,
+          "mean_combined_z": -0.156,
+          "p95_combined_z": 0.104,
+          "mean_rn_cos_dist": 0.0346,
+          "mean_eff_cos_dist": 0.1148
+        }
+      },
+      {
+        "source_radiograph": "RRT-107R",
+        "n_patches": 529,
+        "class_counts": {
+          "crack": 24,
+          "lack_of_penetration": 0,
+          "no_defect": 197,
+          "porosity": 308
+        },
+        "quality_means": {
+          "blur_laplacian_var": 238.659,
+          "contrast_std": 18.559,
+          "noise_sigma": 0.247,
+          "brightness_mean": 105.916,
+          "dynamic_range_p95_p05": 61.269
+        },
+        "intensity_medians": {
+          "p05": 72.0,
+          "p50": 89.0,
+          "p95": 113.0,
+          "iqr": 17.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.9962,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9962,
+          "mean_confidence": 0.9848,
+          "mean_entropy": 0.0736,
+          "mean_jsd": 0.0098,
+          "per_class_consensus_recall": {
+            "crack": 1.0,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              24,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              197,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              308
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 14.677,
+          "mean_eff_mahalanobis": 28.181,
+          "mean_combined_z": 0.147,
+          "p95_combined_z": 1.944,
+          "mean_rn_cos_dist": 0.0297,
+          "mean_eff_cos_dist": 0.2081
+        }
+      },
+      {
+        "source_radiograph": "RRT-11R",
+        "n_patches": 4,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 4,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 33.254,
+          "contrast_std": 14.933,
+          "noise_sigma": 0.247,
+          "brightness_mean": 147.61,
+          "dynamic_range_p95_p05": 45.25
+        },
+        "intensity_medians": {
+          "p05": 120.0,
+          "p50": 152.5,
+          "p95": 165.0,
+          "iqr": 24.5
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9971,
+          "mean_entropy": 0.0225,
+          "mean_jsd": 0.0026,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              4,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 11.366,
+          "mean_eff_mahalanobis": 13.671,
+          "mean_combined_z": -1.048,
+          "p95_combined_z": -1.021,
+          "mean_rn_cos_dist": 0.0315,
+          "mean_eff_cos_dist": 0.0608
+        }
+      },
+      {
+        "source_radiograph": "RRT-12R",
+        "n_patches": 1668,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 817,
+          "porosity": 851
+        },
+        "quality_means": {
+          "blur_laplacian_var": 264.499,
+          "contrast_std": 19.257,
+          "noise_sigma": 0.254,
+          "brightness_mean": 135.983,
+          "dynamic_range_p95_p05": 63.343
+        },
+        "intensity_medians": {
+          "p05": 109.0,
+          "p50": 144.0,
+          "p95": 163.0,
+          "iqr": 19.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9942,
+          "mean_entropy": 0.0335,
+          "mean_jsd": 0.0027,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              817,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              851
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 12.417,
+          "mean_eff_mahalanobis": 20.519,
+          "mean_combined_z": -0.548,
+          "p95_combined_z": 0.881,
+          "mean_rn_cos_dist": 0.0302,
+          "mean_eff_cos_dist": 0.1265
+        }
+      },
+      {
+        "source_radiograph": "RRT-13R",
+        "n_patches": 1852,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 1590,
+          "no_defect": 191,
+          "porosity": 71
+        },
+        "quality_means": {
+          "blur_laplacian_var": 284.629,
+          "contrast_std": 41.732,
+          "noise_sigma": 0.254,
+          "brightness_mean": 143.089,
+          "dynamic_range_p95_p05": 131.671
+        },
+        "intensity_medians": {
+          "p05": 46.0,
+          "p50": 145.0,
+          "p95": 177.0,
+          "iqr": 34.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9995,
+          "efficientnetb0_acc": 0.9984,
+          "consensus_acc": 0.9995,
+          "consensus_balanced_acc": 0.9998,
+          "agreement_rate": 0.9989,
+          "mean_confidence": 0.996,
+          "mean_entropy": 0.0192,
+          "mean_jsd": 0.0027,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9994,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              1589,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              191,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              71
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 18.89,
+          "mean_eff_mahalanobis": 30.801,
+          "mean_combined_z": 0.812,
+          "p95_combined_z": 1.824,
+          "mean_rn_cos_dist": 0.0625,
+          "mean_eff_cos_dist": 0.3156
+        }
+      },
+      {
+        "source_radiograph": "RRT-15R",
+        "n_patches": 733,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 733,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 399.734,
+          "contrast_std": 9.791,
+          "noise_sigma": 0.277,
+          "brightness_mean": 172.455,
+          "dynamic_range_p95_p05": 32.446
+        },
+        "intensity_medians": {
+          "p05": 155.0,
+          "p50": 170.0,
+          "p95": 181.0,
+          "iqr": 14.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9834,
+          "mean_entropy": 0.0944,
+          "mean_jsd": 0.006,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              733,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 9.704,
+          "mean_eff_mahalanobis": 12.567,
+          "mean_combined_z": -1.315,
+          "p95_combined_z": -0.734,
+          "mean_rn_cos_dist": 0.0849,
+          "mean_eff_cos_dist": 0.0845
+        }
+      },
+      {
+        "source_radiograph": "RRT-20R",
+        "n_patches": 1071,
+        "class_counts": {
+          "crack": 1044,
+          "lack_of_penetration": 0,
+          "no_defect": 27,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 810.148,
+          "contrast_std": 25.385,
+          "noise_sigma": 0.313,
+          "brightness_mean": 180.441,
+          "dynamic_range_p95_p05": 85.592
+        },
+        "intensity_medians": {
+          "p05": 142.0,
+          "p50": 193.0,
+          "p95": 216.0,
+          "iqr": 25.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.9981,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9981,
+          "mean_confidence": 0.9969,
+          "mean_entropy": 0.0163,
+          "mean_jsd": 0.0031,
+          "per_class_consensus_recall": {
+            "crack": 1.0,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              1044,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              27,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 15.237,
+          "mean_eff_mahalanobis": 24.615,
+          "mean_combined_z": 0.024,
+          "p95_combined_z": 0.802,
+          "mean_rn_cos_dist": 0.0099,
+          "mean_eff_cos_dist": 0.1525
+        }
+      },
+      {
+        "source_radiograph": "RRT-26R",
+        "n_patches": 1689,
+        "class_counts": {
+          "crack": 877,
+          "lack_of_penetration": 0,
+          "no_defect": 353,
+          "porosity": 459
+        },
+        "quality_means": {
+          "blur_laplacian_var": 1200.625,
+          "contrast_std": 28.032,
+          "noise_sigma": 0.331,
+          "brightness_mean": 160.143,
+          "dynamic_range_p95_p05": 92.86
+        },
+        "intensity_medians": {
+          "p05": 119.0,
+          "p50": 162.0,
+          "p95": 188.0,
+          "iqr": 26.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.9947,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9947,
+          "mean_confidence": 0.9913,
+          "mean_entropy": 0.0387,
+          "mean_jsd": 0.0092,
+          "per_class_consensus_recall": {
+            "crack": 1.0,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              877,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              353,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              459
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 14.189,
+          "mean_eff_mahalanobis": 24.51,
+          "mean_combined_z": -0.112,
+          "p95_combined_z": 1.106,
+          "mean_rn_cos_dist": 0.0142,
+          "mean_eff_cos_dist": 0.1441
+        }
+      },
+      {
+        "source_radiograph": "RRT-27R",
+        "n_patches": 667,
+        "class_counts": {
+          "crack": 472,
+          "lack_of_penetration": 0,
+          "no_defect": 88,
+          "porosity": 107
+        },
+        "quality_means": {
+          "blur_laplacian_var": 2019.063,
+          "contrast_std": 25.738,
+          "noise_sigma": 0.361,
+          "brightness_mean": 120.587,
+          "dynamic_range_p95_p05": 84.462
+        },
+        "intensity_medians": {
+          "p05": 75.0,
+          "p50": 109.0,
+          "p95": 137.0,
+          "iqr": 26.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.9805,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9805,
+          "mean_confidence": 0.9808,
+          "mean_entropy": 0.0769,
+          "mean_jsd": 0.0192,
+          "per_class_consensus_recall": {
+            "crack": 1.0,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              472,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              88,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              107
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 14.764,
+          "mean_eff_mahalanobis": 24.262,
+          "mean_combined_z": -0.054,
+          "p95_combined_z": 0.779,
+          "mean_rn_cos_dist": 0.017,
+          "mean_eff_cos_dist": 0.1923
+        }
+      },
+      {
+        "source_radiograph": "RRT-28R",
+        "n_patches": 939,
+        "class_counts": {
+          "crack": 626,
+          "lack_of_penetration": 0,
+          "no_defect": 0,
+          "porosity": 313
+        },
+        "quality_means": {
+          "blur_laplacian_var": 725.756,
+          "contrast_std": 38.131,
+          "noise_sigma": 0.308,
+          "brightness_mean": 174.905,
+          "dynamic_range_p95_p05": 120.25
+        },
+        "intensity_medians": {
+          "p05": 105.0,
+          "p50": 193.0,
+          "p95": 233.0,
+          "iqr": 55.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.9989,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9989,
+          "mean_confidence": 0.9953,
+          "mean_entropy": 0.0241,
+          "mean_jsd": 0.004,
+          "per_class_consensus_recall": {
+            "crack": 1.0,
+            "lack_of_penetration": null,
+            "no_defect": null,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              626,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              313
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 16.084,
+          "mean_eff_mahalanobis": 28.001,
+          "mean_combined_z": 0.312,
+          "p95_combined_z": 1.695,
+          "mean_rn_cos_dist": 0.0157,
+          "mean_eff_cos_dist": 0.1965
+        }
+      },
+      {
+        "source_radiograph": "RRT-39R",
+        "n_patches": 1634,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 471,
+          "porosity": 1163
+        },
+        "quality_means": {
+          "blur_laplacian_var": 292.977,
+          "contrast_std": 19.542,
+          "noise_sigma": 0.255,
+          "brightness_mean": 139.227,
+          "dynamic_range_p95_p05": 63.152
+        },
+        "intensity_medians": {
+          "p05": 106.0,
+          "p50": 139.0,
+          "p95": 160.0,
+          "iqr": 20.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9967,
+          "mean_entropy": 0.0188,
+          "mean_jsd": 0.0029,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              471,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1163
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 13.98,
+          "mean_eff_mahalanobis": 26.766,
+          "mean_combined_z": -0.016,
+          "p95_combined_z": 1.287,
+          "mean_rn_cos_dist": 0.0185,
+          "mean_eff_cos_dist": 0.1816
+        }
+      },
+      {
+        "source_radiograph": "RRT-40R",
+        "n_patches": 984,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 145,
+          "no_defect": 636,
+          "porosity": 203
+        },
+        "quality_means": {
+          "blur_laplacian_var": 213.972,
+          "contrast_std": 17.608,
+          "noise_sigma": 0.253,
+          "brightness_mean": 142.34,
+          "dynamic_range_p95_p05": 55.672
+        },
+        "intensity_medians": {
+          "p05": 121.0,
+          "p50": 144.0,
+          "p95": 155.0,
+          "iqr": 14.0
+        },
+        "classification": {
+          "resnet18_acc": 0.999,
+          "efficientnetb0_acc": 0.9959,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9949,
+          "mean_confidence": 0.9923,
+          "mean_entropy": 0.0347,
+          "mean_jsd": 0.0064,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 1.0,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              145,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              636,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              203
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 12.841,
+          "mean_eff_mahalanobis": 19.941,
+          "mean_combined_z": -0.526,
+          "p95_combined_z": 1.731,
+          "mean_rn_cos_dist": 0.0234,
+          "mean_eff_cos_dist": 0.1314
+        }
+      },
+      {
+        "source_radiograph": "RRT-88R",
+        "n_patches": 1058,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 749,
+          "no_defect": 119,
+          "porosity": 190
+        },
+        "quality_means": {
+          "blur_laplacian_var": 234.363,
+          "contrast_std": 18.003,
+          "noise_sigma": 0.248,
+          "brightness_mean": 116.878,
+          "dynamic_range_p95_p05": 58.225
+        },
+        "intensity_medians": {
+          "p05": 90.0,
+          "p50": 116.0,
+          "p95": 138.0,
+          "iqr": 23.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.9953,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 0.9953,
+          "mean_confidence": 0.9889,
+          "mean_entropy": 0.0463,
+          "mean_jsd": 0.0082,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 1.0,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              749,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              119,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              190
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 16.297,
+          "mean_eff_mahalanobis": 27.632,
+          "mean_combined_z": 0.319,
+          "p95_combined_z": 1.168,
+          "mean_rn_cos_dist": 0.0418,
+          "mean_eff_cos_dist": 0.2667
+        }
+      },
+      {
+        "source_radiograph": "RRT-94R",
+        "n_patches": 1121,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 683,
+          "no_defect": 382,
+          "porosity": 56
+        },
+        "quality_means": {
+          "blur_laplacian_var": 283.556,
+          "contrast_std": 18.322,
+          "noise_sigma": 0.247,
+          "brightness_mean": 122.637,
+          "dynamic_range_p95_p05": 59.26
+        },
+        "intensity_medians": {
+          "p05": 94.0,
+          "p50": 114.0,
+          "p95": 125.0,
+          "iqr": 16.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9982,
+          "efficientnetb0_acc": 0.9973,
+          "consensus_acc": 0.9982,
+          "consensus_balanced_acc": 0.999,
+          "agreement_rate": 0.9955,
+          "mean_confidence": 0.9863,
+          "mean_entropy": 0.0539,
+          "mean_jsd": 0.0098,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9971,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              681,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              382,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              56
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 14.698,
+          "mean_eff_mahalanobis": 22.627,
+          "mean_combined_z": -0.15,
+          "p95_combined_z": 1.083,
+          "mean_rn_cos_dist": 0.0438,
+          "mean_eff_cos_dist": 0.1951
+        }
+      },
+      {
+        "source_radiograph": "RRT-99R",
+        "n_patches": 1709,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 1517,
+          "no_defect": 152,
+          "porosity": 40
+        },
+        "quality_means": {
+          "blur_laplacian_var": 150.94,
+          "contrast_std": 20.855,
+          "noise_sigma": 0.247,
+          "brightness_mean": 175.914,
+          "dynamic_range_p95_p05": 66.371
+        },
+        "intensity_medians": {
+          "p05": 147.0,
+          "p50": 186.0,
+          "p95": 210.0,
+          "iqr": 27.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9977,
+          "mean_entropy": 0.0126,
+          "mean_jsd": 0.0021,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 1.0,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1517,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              152,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              40
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 16.467,
+          "mean_eff_mahalanobis": 27.626,
+          "mean_combined_z": 0.34,
+          "p95_combined_z": 1.089,
+          "mean_rn_cos_dist": 0.0505,
+          "mean_eff_cos_dist": 0.315
+        }
+      }
+    ],
+    "validation": [
+      {
+        "source_radiograph": "RRT-101R",
+        "n_patches": 461,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 393,
+          "no_defect": 68,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 440.235,
+          "contrast_std": 21.651,
+          "noise_sigma": 0.272,
+          "brightness_mean": 195.314,
+          "dynamic_range_p95_p05": 70.682
+        },
+        "intensity_medians": {
+          "p05": 172.0,
+          "p50": 209.0,
+          "p95": 227.0,
+          "iqr": 18.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9957,
+          "efficientnetb0_acc": 0.987,
+          "consensus_acc": 0.9957,
+          "consensus_balanced_acc": 0.9975,
+          "agreement_rate": 0.9826,
+          "mean_confidence": 0.9823,
+          "mean_entropy": 0.0624,
+          "mean_jsd": 0.0174,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9949,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              391,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              68,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 18.45,
+          "mean_eff_mahalanobis": 34.386,
+          "mean_combined_z": 0.951,
+          "p95_combined_z": 2.942,
+          "mean_rn_cos_dist": 0.0615,
+          "mean_eff_cos_dist": 0.3246
+        }
+      },
+      {
+        "source_radiograph": "RRT-102R",
+        "n_patches": 903,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 357,
+          "no_defect": 343,
+          "porosity": 203
+        },
+        "quality_means": {
+          "blur_laplacian_var": 159.664,
+          "contrast_std": 16.292,
+          "noise_sigma": 0.247,
+          "brightness_mean": 137.459,
+          "dynamic_range_p95_p05": 51.976
+        },
+        "intensity_medians": {
+          "p05": 101.0,
+          "p50": 134.0,
+          "p95": 165.0,
+          "iqr": 19.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9956,
+          "efficientnetb0_acc": 0.979,
+          "consensus_acc": 0.9956,
+          "consensus_balanced_acc": 0.9948,
+          "agreement_rate": 0.979,
+          "mean_confidence": 0.9762,
+          "mean_entropy": 0.0833,
+          "mean_jsd": 0.0174,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9944,
+            "no_defect": 1.0,
+            "porosity": 0.9901
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              355,
+              0,
+              2
+            ],
+            [
+              0,
+              0,
+              343,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              201
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 14.206,
+          "mean_eff_mahalanobis": 26.183,
+          "mean_combined_z": -0.019,
+          "p95_combined_z": 1.441,
+          "mean_rn_cos_dist": 0.0455,
+          "mean_eff_cos_dist": 0.2072
+        }
+      },
+      {
+        "source_radiograph": "RRT-105R",
+        "n_patches": 235,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 212,
+          "no_defect": 23,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 80.722,
+          "contrast_std": 23.466,
+          "noise_sigma": 0.247,
+          "brightness_mean": 148.314,
+          "dynamic_range_p95_p05": 76.723
+        },
+        "intensity_medians": {
+          "p05": 102.0,
+          "p50": 148.0,
+          "p95": 174.0,
+          "iqr": 29.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9617,
+          "efficientnetb0_acc": 0.9574,
+          "consensus_acc": 0.966,
+          "consensus_balanced_acc": 0.9811,
+          "agreement_rate": 0.9617,
+          "mean_confidence": 0.9596,
+          "mean_entropy": 0.1143,
+          "mean_jsd": 0.0276,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9623,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              6,
+              204,
+              0,
+              2
+            ],
+            [
+              0,
+              0,
+              23,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 22.973,
+          "mean_eff_mahalanobis": 49.071,
+          "mean_combined_z": 2.307,
+          "p95_combined_z": 5.765,
+          "mean_rn_cos_dist": 0.0787,
+          "mean_eff_cos_dist": 0.3229
+        }
+      },
+      {
+        "source_radiograph": "RRT-23R",
+        "n_patches": 440,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 432,
+          "no_defect": 8,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 548.803,
+          "contrast_std": 23.041,
+          "noise_sigma": 0.287,
+          "brightness_mean": 189.113,
+          "dynamic_range_p95_p05": 74.095
+        },
+        "intensity_medians": {
+          "p05": 163.5,
+          "p50": 201.0,
+          "p95": 223.0,
+          "iqr": 27.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 0.975,
+          "consensus_acc": 0.9955,
+          "consensus_balanced_acc": 0.9977,
+          "agreement_rate": 0.975,
+          "mean_confidence": 0.9767,
+          "mean_entropy": 0.0757,
+          "mean_jsd": 0.0223,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9954,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              430,
+              1,
+              1
+            ],
+            [
+              0,
+              0,
+              8,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 17.726,
+          "mean_eff_mahalanobis": 36.505,
+          "mean_combined_z": 0.976,
+          "p95_combined_z": 2.247,
+          "mean_rn_cos_dist": 0.0585,
+          "mean_eff_cos_dist": 0.3458
+        }
+      },
+      {
+        "source_radiograph": "RRT-24R",
+        "n_patches": 295,
+        "class_counts": {
+          "crack": 279,
+          "lack_of_penetration": 0,
+          "no_defect": 16,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 460.384,
+          "contrast_std": 26.728,
+          "noise_sigma": 0.247,
+          "brightness_mean": 121.076,
+          "dynamic_range_p95_p05": 84.346
+        },
+        "intensity_medians": {
+          "p05": 83.0,
+          "p50": 117.0,
+          "p95": 153.0,
+          "iqr": 32.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9763,
+          "efficientnetb0_acc": 0.9864,
+          "consensus_acc": 0.9864,
+          "consensus_balanced_acc": 0.9928,
+          "agreement_rate": 0.9831,
+          "mean_confidence": 0.9439,
+          "mean_entropy": 0.2039,
+          "mean_jsd": 0.0353,
+          "per_class_consensus_recall": {
+            "crack": 0.9857,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              275,
+              0,
+              4,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              16,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 17.115,
+          "mean_eff_mahalanobis": 24.844,
+          "mean_combined_z": 0.27,
+          "p95_combined_z": 0.933,
+          "mean_rn_cos_dist": 0.0677,
+          "mean_eff_cos_dist": 0.1789
+        }
+      },
+      {
+        "source_radiograph": "RRT-31R",
+        "n_patches": 660,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 226,
+          "porosity": 434
+        },
+        "quality_means": {
+          "blur_laplacian_var": 170.026,
+          "contrast_std": 24.745,
+          "noise_sigma": 0.249,
+          "brightness_mean": 197.904,
+          "dynamic_range_p95_p05": 67.146
+        },
+        "intensity_medians": {
+          "p05": 167.0,
+          "p50": 203.0,
+          "p95": 217.0,
+          "iqr": 20.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9973,
+          "mean_entropy": 0.0179,
+          "mean_jsd": 0.0025,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              226,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              434
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 18.524,
+          "mean_eff_mahalanobis": 44.577,
+          "mean_combined_z": 1.511,
+          "p95_combined_z": 4.137,
+          "mean_rn_cos_dist": 0.0285,
+          "mean_eff_cos_dist": 0.2818
+        }
+      },
+      {
+        "source_radiograph": "RRT-97R",
+        "n_patches": 115,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 115,
+          "no_defect": 0,
+          "porosity": 0
+        },
+        "quality_means": {
+          "blur_laplacian_var": 116.876,
+          "contrast_std": 29.255,
+          "noise_sigma": 0.247,
+          "brightness_mean": 121.261,
+          "dynamic_range_p95_p05": 91.843
+        },
+        "intensity_medians": {
+          "p05": 67.0,
+          "p50": 104.0,
+          "p95": 137.0,
+          "iqr": 31.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9391,
+          "efficientnetb0_acc": 0.9652,
+          "consensus_acc": 0.9739,
+          "consensus_balanced_acc": 0.9739,
+          "agreement_rate": 0.9391,
+          "mean_confidence": 0.9396,
+          "mean_entropy": 0.1858,
+          "mean_jsd": 0.0526,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.9739,
+            "no_defect": null,
+            "porosity": null
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              112,
+              2,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 21.222,
+          "mean_eff_mahalanobis": 44.354,
+          "mean_combined_z": 1.835,
+          "p95_combined_z": 3.136,
+          "mean_rn_cos_dist": 0.0968,
+          "mean_eff_cos_dist": 0.3543
+        }
+      },
+      {
+        "source_radiograph": "bam5",
+        "n_patches": 463,
+        "class_counts": {
+          "crack": 242,
+          "lack_of_penetration": 68,
+          "no_defect": 0,
+          "porosity": 153
+        },
+        "quality_means": {
+          "blur_laplacian_var": 26.472,
+          "contrast_std": 31.444,
+          "noise_sigma": 0.136,
+          "brightness_mean": 175.074,
+          "dynamic_range_p95_p05": 98.564
+        },
+        "intensity_medians": {
+          "p05": 125.0,
+          "p50": 190.0,
+          "p95": 221.0,
+          "iqr": 42.0
+        },
+        "classification": {
+          "resnet18_acc": 0.8985,
+          "efficientnetb0_acc": 0.9093,
+          "consensus_acc": 0.9201,
+          "consensus_balanced_acc": 0.949,
+          "agreement_rate": 0.933,
+          "mean_confidence": 0.9353,
+          "mean_entropy": 0.1817,
+          "mean_jsd": 0.0373,
+          "per_class_consensus_recall": {
+            "crack": 0.8471,
+            "lack_of_penetration": 1.0,
+            "no_defect": null,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              205,
+              37,
+              0,
+              0
+            ],
+            [
+              0,
+              68,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              153
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 32.097,
+          "mean_eff_mahalanobis": 87.435,
+          "mean_combined_z": 5.514,
+          "p95_combined_z": 12.215,
+          "mean_rn_cos_dist": 0.0791,
+          "mean_eff_cos_dist": 0.5183
+        }
+      }
+    ],
+    "testing": [
+      {
+        "source_radiograph": "RRT-22R",
+        "n_patches": 566,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 228,
+          "no_defect": 0,
+          "porosity": 338
+        },
+        "quality_means": {
+          "blur_laplacian_var": 802.711,
+          "contrast_std": 34.019,
+          "noise_sigma": 0.301,
+          "brightness_mean": 150.446,
+          "dynamic_range_p95_p05": 105.378
+        },
+        "intensity_medians": {
+          "p05": 111.0,
+          "p50": 158.0,
+          "p95": 189.5,
+          "iqr": 26.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9205,
+          "efficientnetb0_acc": 0.8551,
+          "consensus_acc": 0.9152,
+          "consensus_balanced_acc": 0.8947,
+          "agreement_rate": 0.8993,
+          "mean_confidence": 0.921,
+          "mean_entropy": 0.1866,
+          "mean_jsd": 0.0553,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.7895,
+            "no_defect": null,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              48,
+              180,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              338
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 18.31,
+          "mean_eff_mahalanobis": 42.206,
+          "mean_combined_z": 1.357,
+          "p95_combined_z": 2.922,
+          "mean_rn_cos_dist": 0.0603,
+          "mean_eff_cos_dist": 0.3124
+        },
+        "stability_unstable_rate": 0.0795,
+        "stability_non_stable_rate": 0.1661
+      },
+      {
+        "source_radiograph": "RRT-29R",
+        "n_patches": 265,
+        "class_counts": {
+          "crack": 63,
+          "lack_of_penetration": 0,
+          "no_defect": 104,
+          "porosity": 98
+        },
+        "quality_means": {
+          "blur_laplacian_var": 184.964,
+          "contrast_std": 31.568,
+          "noise_sigma": 0.252,
+          "brightness_mean": 172.697,
+          "dynamic_range_p95_p05": 96.41
+        },
+        "intensity_medians": {
+          "p05": 148.0,
+          "p50": 178.0,
+          "p95": 214.0,
+          "iqr": 27.0
+        },
+        "classification": {
+          "resnet18_acc": 0.7962,
+          "efficientnetb0_acc": 0.917,
+          "consensus_acc": 0.8906,
+          "consensus_balanced_acc": 0.8522,
+          "agreement_rate": 0.8528,
+          "mean_confidence": 0.9047,
+          "mean_entropy": 0.2351,
+          "mean_jsd": 0.0726,
+          "per_class_consensus_recall": {
+            "crack": 0.5873,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 0.9694
+          },
+          "confusion_matrix_consensus": [
+            [
+              37,
+              6,
+              0,
+              20
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              104,
+              0
+            ],
+            [
+              0,
+              2,
+              1,
+              95
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 18.426,
+          "mean_eff_mahalanobis": 41.349,
+          "mean_combined_z": 1.325,
+          "p95_combined_z": 5.577,
+          "mean_rn_cos_dist": 0.0814,
+          "mean_eff_cos_dist": 0.287
+        },
+        "stability_unstable_rate": 0.0868,
+        "stability_non_stable_rate": 0.2113
+      },
+      {
+        "source_radiograph": "RRT-30R",
+        "n_patches": 591,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 381,
+          "no_defect": 74,
+          "porosity": 136
+        },
+        "quality_means": {
+          "blur_laplacian_var": 209.387,
+          "contrast_std": 21.434,
+          "noise_sigma": 0.247,
+          "brightness_mean": 191.845,
+          "dynamic_range_p95_p05": 65.755
+        },
+        "intensity_medians": {
+          "p05": 166.0,
+          "p50": 204.0,
+          "p95": 223.0,
+          "iqr": 23.0
+        },
+        "classification": {
+          "resnet18_acc": 0.3993,
+          "efficientnetb0_acc": 0.4839,
+          "consensus_acc": 0.4399,
+          "consensus_balanced_acc": 0.7104,
+          "agreement_rate": 0.8985,
+          "mean_confidence": 0.9305,
+          "mean_entropy": 0.1643,
+          "mean_jsd": 0.059,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": 0.1312,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              331,
+              50,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              74,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              136
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 19.418,
+          "mean_eff_mahalanobis": 33.267,
+          "mean_combined_z": 1.011,
+          "p95_combined_z": 2.097,
+          "mean_rn_cos_dist": 0.059,
+          "mean_eff_cos_dist": 0.244
+        },
+        "stability_unstable_rate": 0.0592,
+        "stability_non_stable_rate": 0.132
+      },
+      {
+        "source_radiograph": "RRT-42R",
+        "n_patches": 776,
+        "class_counts": {
+          "crack": 175,
+          "lack_of_penetration": 0,
+          "no_defect": 270,
+          "porosity": 331
+        },
+        "quality_means": {
+          "blur_laplacian_var": 635.095,
+          "contrast_std": 23.758,
+          "noise_sigma": 0.274,
+          "brightness_mean": 160.348,
+          "dynamic_range_p95_p05": 76.407
+        },
+        "intensity_medians": {
+          "p05": 131.5,
+          "p50": 170.0,
+          "p95": 196.0,
+          "iqr": 20.0
+        },
+        "classification": {
+          "resnet18_acc": 0.9729,
+          "efficientnetb0_acc": 0.9162,
+          "consensus_acc": 0.9665,
+          "consensus_balanced_acc": 0.9505,
+          "agreement_rate": 0.9304,
+          "mean_confidence": 0.952,
+          "mean_entropy": 0.1254,
+          "mean_jsd": 0.0476,
+          "per_class_consensus_recall": {
+            "crack": 0.8514,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              149,
+              17,
+              0,
+              9
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              270,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              331
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 17.71,
+          "mean_eff_mahalanobis": 32.449,
+          "mean_combined_z": 0.755,
+          "p95_combined_z": 2.775,
+          "mean_rn_cos_dist": 0.0368,
+          "mean_eff_cos_dist": 0.1978
+        },
+        "stability_unstable_rate": 0.0155,
+        "stability_non_stable_rate": 0.0786
+      },
+      {
+        "source_radiograph": "RRT-90R",
+        "n_patches": 374,
+        "class_counts": {
+          "crack": 204,
+          "lack_of_penetration": 0,
+          "no_defect": 93,
+          "porosity": 77
+        },
+        "quality_means": {
+          "blur_laplacian_var": 207.056,
+          "contrast_std": 19.665,
+          "noise_sigma": 0.248,
+          "brightness_mean": 196.901,
+          "dynamic_range_p95_p05": 61.332
+        },
+        "intensity_medians": {
+          "p05": 165.0,
+          "p50": 199.0,
+          "p95": 219.0,
+          "iqr": 25.0
+        },
+        "classification": {
+          "resnet18_acc": 0.8102,
+          "efficientnetb0_acc": 0.9439,
+          "consensus_acc": 0.9198,
+          "consensus_balanced_acc": 0.951,
+          "agreement_rate": 0.8235,
+          "mean_confidence": 0.8612,
+          "mean_entropy": 0.3545,
+          "mean_jsd": 0.0833,
+          "per_class_consensus_recall": {
+            "crack": 0.8529,
+            "lack_of_penetration": null,
+            "no_defect": 1.0,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              174,
+              23,
+              7,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              93,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              77
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 16.316,
+          "mean_eff_mahalanobis": 30.395,
+          "mean_combined_z": 0.471,
+          "p95_combined_z": 1.21,
+          "mean_rn_cos_dist": 0.1157,
+          "mean_eff_cos_dist": 0.2571
+        },
+        "stability_unstable_rate": 0.0802,
+        "stability_non_stable_rate": 0.1872
+      },
+      {
+        "source_radiograph": "RRT-98R",
+        "n_patches": 157,
+        "class_counts": {
+          "crack": 0,
+          "lack_of_penetration": 0,
+          "no_defect": 0,
+          "porosity": 157
+        },
+        "quality_means": {
+          "blur_laplacian_var": 148.716,
+          "contrast_std": 25.361,
+          "noise_sigma": 0.247,
+          "brightness_mean": 137.776,
+          "dynamic_range_p95_p05": 79.457
+        },
+        "intensity_medians": {
+          "p05": 93.0,
+          "p50": 130.0,
+          "p95": 160.0,
+          "iqr": 26.0
+        },
+        "classification": {
+          "resnet18_acc": 1.0,
+          "efficientnetb0_acc": 1.0,
+          "consensus_acc": 1.0,
+          "consensus_balanced_acc": 1.0,
+          "agreement_rate": 1.0,
+          "mean_confidence": 0.9946,
+          "mean_entropy": 0.0272,
+          "mean_jsd": 0.0034,
+          "per_class_consensus_recall": {
+            "crack": null,
+            "lack_of_penetration": null,
+            "no_defect": null,
+            "porosity": 1.0
+          },
+          "confusion_matrix_consensus": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              157
+            ]
+          ]
+        },
+        "domain_shift": {
+          "mean_rn_mahalanobis": 24.544,
+          "mean_eff_mahalanobis": 61.263,
+          "mean_combined_z": 3.161,
+          "p95_combined_z": 5.747,
+          "mean_rn_cos_dist": 0.0412,
+          "mean_eff_cos_dist": 0.3677
+        },
+        "stability_unstable_rate": 0.0,
+        "stability_non_stable_rate": 0.0
+      }
+    ]
+  }
+}

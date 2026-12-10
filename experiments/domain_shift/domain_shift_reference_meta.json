@@ -1,0 +1,27 @@
+{
+  "fitted_on": "RIAWELC-RS training split (N=15,663, 15 radiographs)",
+  "thresholds_calibrated_on": "RIAWELC-RS validation split (N=3,572, 8 radiographs)",
+  "resnet18_layer": "avgpool (512-d)",
+  "efficientnetb0_layer": "gap (1280-d)",
+  "covariance_estimator": "LedoitWolf + 1e-3*I ridge",
+  "rn_dist_mean": 14.89286,
+  "rn_dist_std": 4.02217,
+  "eff_dist_mean": 24.96055,
+  "eff_dist_std": 9.25432,
+  "val_score_percentiles": {
+    "p50": 0.9745,
+    "p90": 3.9289,
+    "p95": 5.23085,
+    "p99": 10.74901
+  },
+  "moderate_threshold_val_p95": 5.23085,
+  "high_threshold_val_p99": 10.74901,
+  "formula": {
+    "d_rn": "|| (rn_emb - rn_mean) @ rn_whitening ||_2",
+    "d_eff": "|| (eff_emb - eff_mean) @ eff_whitening ||_2",
+    "z_rn": "(d_rn - rn_dist_mean) / rn_dist_std",
+    "z_eff": "(d_eff - eff_dist_mean) / eff_dist_std",
+    "combined_score": "0.5 * (z_rn + z_eff)",
+    "cos_dist": "1 - max(class_means @ (emb / ||emb||_2))"
+  }
+}

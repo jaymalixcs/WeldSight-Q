@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS inspections (
     efficientnetb0_version TEXT NOT NULL,
     unet_version TEXT NOT NULL,
 
-    -- Individual model predictions
+    -- Individual model predictions (immutable AI audit record)
     resnet18_class TEXT NOT NULL,
     resnet18_confidence REAL NOT NULL,
     resnet18_probs_json TEXT NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS inspections (
     quality_vector_json TEXT NOT NULL,
     quality_full_json TEXT NOT NULL,
 
-    -- Calibration & Disagreement
+    -- Calibration & Disagreement & Stability & Domain Shift
     calibration_applied INTEGER NOT NULL,
     resnet18_temperature REAL NOT NULL,
     efficientnetb0_temperature REAL NOT NULL,
@@ -56,13 +56,21 @@ CREATE TABLE IF NOT EXISTS inspections (
     predictive_entropy REAL NOT NULL,
     probability_margin REAL NOT NULL,
     disagreement_json TEXT NOT NULL,
+    stability_score REAL,
+    stability_label TEXT DEFAULT 'not_evaluated',
+    stability_json TEXT DEFAULT '{}',
+    domain_shift_score REAL,
+    domain_shift_level TEXT DEFAULT 'unavailable',
+    domain_shift_json TEXT DEFAULT '{}',
 
-    -- Selective Decision & Human Review
+    -- Selective Decision & Human Review Audit Trail
     decision_state TEXT NOT NULL,
     displayed_class TEXT,
     combined_confidence REAL NOT NULL,
     requires_human_review INTEGER NOT NULL,
     human_review_status TEXT NOT NULL DEFAULT 'pending',
+    reviewer_name TEXT DEFAULT '',
+    reviewer_decision TEXT DEFAULT '',
     reviewer_notes TEXT DEFAULT '',
     reviewed_at_utc TEXT,
     human_review_reasons_json TEXT NOT NULL,
@@ -92,6 +100,22 @@ def init_db(db_path: Path | str) -> None:
     conn = get_connection(db_path)
     try:
         conn.executescript(SCHEMA_SQL)
+        existing_cols = {
+            row[1] for row in conn.execute("PRAGMA table_info(inspections)").fetchall()
+        }
+        migrations = (
+            ("stability_score", "ALTER TABLE inspections ADD COLUMN stability_score REAL"),
+            ("stability_label", "ALTER TABLE inspections ADD COLUMN stability_label TEXT DEFAULT 'not_evaluated'"),
+            ("stability_json", "ALTER TABLE inspections ADD COLUMN stability_json TEXT DEFAULT '{}'"),
+            ("domain_shift_score", "ALTER TABLE inspections ADD COLUMN domain_shift_score REAL"),
+            ("domain_shift_level", "ALTER TABLE inspections ADD COLUMN domain_shift_level TEXT DEFAULT 'unavailable'"),
+            ("domain_shift_json", "ALTER TABLE inspections ADD COLUMN domain_shift_json TEXT DEFAULT '{}'"),
+            ("reviewer_name", "ALTER TABLE inspections ADD COLUMN reviewer_name TEXT DEFAULT ''"),
+            ("reviewer_decision", "ALTER TABLE inspections ADD COLUMN reviewer_decision TEXT DEFAULT ''"),
+        )
+        for col, ddl in migrations:
+            if col not in existing_cols:
+                conn.execute(ddl)
         conn.commit()
     finally:
         conn.close()

@@ -1,0 +1,87 @@
+{
+  "experiment": "E4: Dual-Classifier Disagreement & Jensen-Shannon Divergence Analysis",
+  "n_test": 2729,
+  "agreement_rate": 0.89886,
+  "agree_count": 2453,
+  "disagree_count": 276,
+  "agree_error_rate": 0.1545,
+  "disagree_error_rate": 0.30797,
+  "disagree_vs_agree_error_ratio": 1.993,
+  "mean_jsd_correct": 0.04919,
+  "mean_jsd_incorrect": 0.09196,
+  "jsd_error_detection_auroc": 0.66362,
+  "per_true_class": {
+    "crack": {
+      "n_samples": 442,
+      "agreement_rate": 0.68778,
+      "mean_jsd": 0.15508,
+      "error_rate_agree": 0.14145,
+      "error_rate_disagree": 0.28261
+    },
+    "lack_of_penetration": {
+      "n_samples": 609,
+      "agreement_rate": 0.80788,
+      "mean_jsd": 0.10545,
+      "error_rate_agree": 0.68089,
+      "error_rate_disagree": 0.37607
+    },
+    "no_defect": {
+      "n_samples": 541,
+      "agreement_rate": 0.98152,
+      "mean_jsd": 0.0179,
+      "error_rate_agree": 0.0,
+      "error_rate_disagree": 0.0
+    },
+    "porosity": {
+      "n_samples": 1137,
+      "agreement_rate": 0.99033,
+      "mean_jsd": 0.01023,
+      "error_rate_agree": 0.00089,
+      "error_rate_disagree": 0.18182
+    }
+  },
+  "per_test_radiograph": [
+    {
+      "source_radiograph": "RRT-22R",
+      "n_patches": 566,
+      "agreement_rate": 0.89929,
+      "mean_jsd": 0.05534,
+      "consensus_error_rate": 0.08481
+    },
+    {
+      "source_radiograph": "RRT-29R",
+      "n_patches": 265,
+      "agreement_rate": 0.85283,
+      "mean_jsd": 0.07259,
+      "consensus_error_rate": 0.10943
+    },
+    {
+      "source_radiograph": "RRT-30R",
+      "n_patches": 591,
+      "agreement_rate": 0.89848,
+      "mean_jsd": 0.05905,
+      "consensus_error_rate": 0.56007
+    },
+    {
+      "source_radiograph": "RRT-42R",
+      "n_patches": 776,
+      "agreement_rate": 0.93041,
+      "mean_jsd": 0.04761,
+      "consensus_error_rate": 0.03351
+    },
+    {
+      "source_radiograph": "RRT-90R",
+      "n_patches": 374,
+      "agreement_rate": 0.82353,
+      "mean_jsd": 0.0833,
+      "consensus_error_rate": 0.08021
+    },
+    {
+      "source_radiograph": "RRT-98R",
+      "n_patches": 157,
+      "agreement_rate": 1.0,
+      "mean_jsd": 0.00336,
+      "consensus_error_rate": 0.0
+    }
+  ]
+}

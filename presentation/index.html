@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeldSight-Q — Research &amp; Engineering Presentation (16 Slides)</title>
+  <style>
+    :root {
+      --canvas: #F3F2EE;
+      --surface: #FFFFFF;
+      --surface-subtle: #F8F7F3;
+      --text-primary: #252A2D;
+      --text-secondary: #686D68;
+      --border: #DEDFD8;
+      --border-strong: #C9CCC4;
+      --accent: #D46E3E;
+      --accent-soft: #F6E9E1;
+      --graphite: #292F32;
+      --success: #31775B;
+      --success-soft: #E5F0E9;
+      --warning: #B47A29;
+      --warning-soft: #F6EEDC;
+      --danger: #B94E49;
+      --danger-soft: #F7E8E5;
+      --info: #477A92;
+      --info-soft: #E7EFF2;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      background: #1E2326;
+      color: var(--text-primary);
+      font-family: var(--sans);
+      overflow: hidden;
+    }
+
+    .deck-chrome {
+      display: grid;
+      grid-template-rows: 4px 1fr 52px;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .progress-bar-bg { background: #31373B; width: 100%; height: 4px; }
+    .progress-bar-fill {
+      background: var(--accent);
+      height: 100%;
+      width: 6.25%;
+      transition: width 160ms ease;
+    }
+
+    .stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 24px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1200px;
+      height: 100%;
+      max-height: 730px;
+      background: var(--canvas);
+      border-radius: 6px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.38);
+      padding: 28px 40px 24px;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+      position: relative;
+    }
+    .slide.active { display: flex; }
+
+    .slide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+      margin-bottom: 12px;
+    }
+    .kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .slide-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    h1.hero-title {
+      font-size: 40px;
+      line-height: 1.15;
+      margin: 0 0 10px;
+      color: var(--graphite);
+      letter-spacing: -0.02em;
+    }
+    h2.slide-title {
+      font-size: 25px;
+      line-height: 1.2;
+      margin: 0 0 4px;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+    }
+    .slide-sub { font-size: 14px; color: var(--text-secondary); margin: 0 0 10px; }
+
+    .body-area { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 13px 16px;
+    }
+    .card.dark {
+      background: var(--graphite);
+      color: #F3F2EE;
+      border-color: #3A4246;
+    }
+    .card.accent-left { border-left: 4px solid var(--accent); }
+    .card.success-left { border-left: 4px solid var(--success); }
+    .card.warn-left { border-left: 4px solid var(--warning); }
+    .card.danger-left { border-left: 4px solid var(--danger); }
+
+    .card-title { font-size: 14.5px; font-weight: 700; margin: 0 0 6px; }
+    .card p, .card li { font-size: 13px; line-height: 1.48; margin: 0; }
+    .card ul { margin: 5px 0 0; padding-left: 17px; }
+    .card li { margin-bottom: 3.5px; }
+
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .pill-ok { background: var(--success-soft); color: var(--success); }
+    .pill-warn { background: var(--warning-soft); color: var(--warning); }
+    .pill-err { background: var(--danger-soft); color: var(--danger); }
+    .pill-info { background: var(--info-soft); color: var(--info); }
+    .pill-accent { background: var(--accent-soft); color: var(--accent); }
+    .pill-muted { background: #EAE9E3; color: #555A5E; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.2px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); background: var(--surface-subtle); }
+
+    .slide-foot {
+      margin-top: 10px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.8px;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+    }
+
+    /* Footer Controls */
+    .controls {
+      background: var(--graphite);
+      color: #EAE9E3;
+      border-top: 1px solid #3D4448;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: 12.5px;
+    }
+    .ctrl-group { display: flex; align-items: center; gap: 8px; }
+    .ctrl-btn {
+      background: #383F42;
+      color: #FFFFFF;
+      border: 1px solid #4E565A;
+      border-radius: 4px;
+      padding: 5px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .ctrl-btn:hover { background: var(--accent); border-color: var(--accent); }
+    .ctrl-btn:disabled { opacity: 0.4; cursor: default; }
+
+    /* Notes Drawer */
+    .notes-drawer {
+      display: none;
+      position: fixed;
+      right: 24px;
+      bottom: 62px;
+      width: 460px;
+      max-width: calc(100vw - 48px);
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+      z-index: 50;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .notes-drawer.open { display: block; }
+
+    @media (max-width: 920px) {
+      .slide { padding: 18px; max-height: none; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      h1.hero-title { font-size: 28px; }
+      h2.slide-title { font-size: 20px; }
+    }
+
+    @media print {
+      html, body { height: auto; overflow: visible; background: #FFFFFF; }
+      .deck-chrome { display: block; height: auto; }
+      .progress-bar-bg, .controls, .notes-drawer { display: none !important; }
+      .stage { display: block; padding: 0; }
+      .slide {
+        display: flex !important;
+        max-height: none;
+        box-shadow: none;
+        border: 1px solid var(--border);
+        margin-bottom: 18px;
+        page-break-after: always;
+        break-after: page;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="deck-chrome">
+  <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+
+  <main class="stage">
+
+    <!-- SLIDE 01: TITLE -->
+    <section class="slide active" data-title="Title: WeldSight-Q" data-note="Introduce WeldSight-Q clearly: patch-level radiographic weld screening using strictly 3 models + multi-gate reliability rather than blind overconfident guesses.">
+      <div class="slide-top">
+        <span class="kicker">WeldSight-Q · Research &amp; Engineering Presentation</span>
+        <span class="slide-tag">Slide 01 / 16</span>
+      </div>
+      <div class="body-area">
+        <div class="card dark" style="padding: 26px 30px; border-left: 6px solid var(--accent);">
+          <div class="kicker" style="color:#F0A37E; margin-bottom:8px;">Industrial NDT Screening &amp; Reliability Research</div>
+          <h1 class="hero-title" style="color:#FFFFFF;">WeldSight-Q</h1>
+          <p style="font-size:17.5px; color:#DEDFD8; margin-bottom:14px;">A Stability-Aware, Uncertainty-Calibrated Selective Inspection Framework for Weld Radiographs</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <span class="pill pill-accent">Strictly 3 Core Models</span>
+            <span class="pill pill-info">RIAWELC-RS (21,964 Patches · 29 Groups)</span>
+            <span class="pill pill-ok">FastAPI + SQLite + 7-View Workstation</span>
+            <span class="pill pill-warn">Patch-Level Scope (64–512 px)</span>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="card accent-left"><div class="card-title">What It Analyzes</div><p>Cropped weld X-ray patches across 4 canonical classes: <code>crack</code>, <code>lack_of_penetration</code>, <code>no_defect</code>, <code>porosity</code>.</p></div>
+          <div class="card accent-left"><div class="card-title">Core Differentiation</div><p>Quality-Gated Selective Ensemble (QGSE): two-stage <code>P(defect)</code>, stability, domain-shift check &amp; 4-state gates.</p></div>
+          <div class="card accent-left"><div class="card-title">Responsible Framing</div><p>Patch-level research screening prototype only — never certified ASME, ISO, or AWS weld acceptance.</p></div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>WeldSight-Q · Industrial AI Screening</span><span>Arrows / Space to navigate · F Fullscreen · N Notes</span></div>
+    </section>
+
+    <!-- SLIDE 02: THE PROBLEM -->
+    <section class="slide" data-title="The Problem: Radiographic Weld Inspection" data-note="Explain why weld X-rays matter and list the 5 real failure modes when naive CNN classifiers are used without quality, stability, or shift gates.">
+      <div class="slide-top">
+        <span class="kicker">Problem Context</span>
+        <span class="slide-tag">Slide 02 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">The Problem: Weld Inspection Using Radiographic X-Rays</h2>
+        <p class="slide-sub">Why standard standalone classifiers fail silently in safety-critical NDT screening</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">1. Why Industrial Radiography Matters</div>
+            <ul>
+              <li>Pipelines, pressure vessels, and steel joints hide internal defects invisible to surface cameras.</li>
+              <li>X-ray radiographs expose internal flaws across 4 categories: <strong>crack</strong>, <strong>lack_of_penetration</strong>, <strong>porosity</strong>, and clean <strong>no_defect</strong>.</li>
+              <li>Manual review of hundreds of noisy, low-contrast grayscale patches causes inspector fatigue.</li>
+            </ul>
+          </div>
+          <div class="card danger-left">
+            <div class="card-title">2. Five Silent Failures of Naive Classifiers</div>
+            <ul>
+              <li><strong>Degraded scans:</strong> Blurred, noisy, or clipped patches still receive confident predictions.</li>
+              <li><strong>Overconfidence:</strong> Uncalibrated softmax emits 98–99% confidence on mistakes.</li>
+              <li><strong>Single-model bias:</strong> No second architecture checks borderline subtype swaps.</li>
+              <li><strong>Boundary fragility:</strong> Tiny brightness/contrast tweaks flip knife-edge decisions.</li>
+              <li><strong>Cross-film domain shift:</strong> Unseen weld films (like <code>RRT-30R</code>) shift drastically.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card dark">
+          <strong>Core Question:</strong> Rather than forcing AI to guess blindly on 100% of radiographs, can we measure reliability, detect ambiguity &amp; shift, and route uncertain patches transparently to human inspectors?
+        </div>
+      </div>
+      <div class="slide-foot"><span>WeldSight-Q · Problem Statement</span><span>Slide 02 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 03: WHY COMPUTER VISION HELPS -->
+    <section class="slide" data-title="Why Computer Vision Can Assist Screening" data-note="Contrast classical quality checks, CNN triage, and visual XAI while emphasizing statistical patterns are not physical metallurgy.">
+      <div class="slide-top">
+        <span class="kicker">Role of Computer Vision</span>
+        <span class="slide-tag">Slide 03 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Why Computer Vision Can Assist Weld Screening</h2>
+        <p class="slide-sub">Combining objective signal-quality math with multi-architecture screening and visual proof</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-title">1. Classical Signal Checks</div>
+            <p>Deterministic OpenCV/NumPy formulas measure focus (Laplacian variance), contrast, Immerk&aelig;r noise, exposure, and clipping <em>before</em> deep models run.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">2. Fatigue-Free Patch Triage</div>
+            <p>Two distinct CNN families inspect local pixel textures in milliseconds, exposing disagreement whenever borderline flaws look ambiguous.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">3. Inspectable Visual Evidence</div>
+            <p>Grad-CAM heatmaps and U-Net pseudo-masks highlight <em>where</em> models reacted so inspectors examine pixels rather than bare labels.</p>
+          </div>
+        </div>
+        <div class="card accent-left">
+          <div class="card-title">Strict Engineering Boundary: Screening Assistant Only</div>
+          <p>CNNs learn statistical pixel correlations — not physical metallurgy or IQI millimeter tolerances. WeldSight-Q v1 supports cropped <strong>patch-level screening</strong> and routes uncertain, noisy, unstable, or shifted cases to human NDT specialists.</p>
+        </div>
+      </div>
+      <div class="slide-foot"><span>WeldSight-Q · Computer Vision Role</span><span>Slide 03 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 04: PRODUCT OVERVIEW -->
+    <section class="slide" data-title="Product Overview: Full-Stack Workstation" data-note="Highlight the 7-view Light-First Industrial Precision UI, patch-level banner/guards, restricted CORS, and SQLite human review audit trail.">
+      <div class="slide-top">
+        <span class="kicker">System Overview</span>
+        <span class="slide-tag">Slide 04 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Product Overview: 7-View Light-First Industrial Workstation</h2>
+        <p class="slide-sub">FastAPI + SQLite backend paired with an offline vanilla ES-module UI (zero external CDNs)</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Production-Hardened Backend Capabilities</div>
+            <ul>
+              <li><strong>Patch Contract &amp; Security:</strong> Magic-byte + extension checks, <code>&le;10 MB</code>, <code>64..512 px</code> patch guard, restricted <code>ALLOWED_ORIGINS</code> CORS, path-traversal protection.</li>
+              <li><strong>Multi-Signal Reliability:</strong> Quality <code>Q</code>, individual/ensemble calibration, <code>JSD</code> disagreement, 4-perturbation stability, patch domain-shift z-scores, two-stage <code>P(defect)</code> &amp; candidate sets.</li>
+              <li><strong>Immutable Audit Trail:</strong> Original pixels preserved; SQLite stores AI verdict alongside <code>reviewer_name</code>, <code>reviewer_decision</code>, notes &amp; UTC timestamp; JSON/MD/HTML exports.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">Seven Interactive Workstation Views</div>
+            <ul>
+              <li><span class="pill pill-accent">1</span> <strong>Inspection Workbench:</strong> Patch banner, queue guard, live telemetry &amp; recent records.</li>
+              <li><span class="pill pill-accent">2</span> <strong>Detailed Radiograph Viewer:</strong> Zoom/pan, synced compare, opacity/contrast, 4-state gates, two-stage card &amp; review audit form.</li>
+              <li><span class="pill pill-accent">3</span> <strong>Inspection History:</strong> Filterable/sortable SQLite audit log with stability &amp; shift scores.</li>
+              <li><span class="pill pill-accent">4</span> <strong>Model Performance:</strong> Track A &amp; Track B baselines, confusion matrices &amp; ROC curves.</li>
+              <li><span class="pill pill-accent">5</span> <strong>Research Analytics:</strong> E1–E12 matched coverage, RRT-30R shift, Group-CV CIs &amp; ablations.</li>
+              <li><span class="pill pill-accent">6–7</span> <strong>Model Config &amp; Settings:</strong> Frozen thresholds &amp; persistent workstation defaults.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Real SQLite empty states · Live telemetry separated cleanly from held-out benchmarks</span><span>Slide 04 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 05: DATASET -->
+    <section class="slide" data-title="Dataset: RIAWELC-RS (29 Disjoint Groups)" data-note="Highlight verified 227x227 L dimensions, 29 source groups (including bam5 via first-underscore parsing), and zero invented meanings for A80/S#.">
+      <div class="slide-top">
+        <span class="kicker">Single-Dataset Evaluation Scope</span>
+        <span class="slide-tag">Slide 05 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Dataset: RIAWELC-RS v1.0.0 (29 Disjoint Source Radiographs)</h2>
+        <p class="slide-sub">21,964 deduplicated 227&times;227 grayscale (mode <code>L</code>) patches partitioned strictly by source radiograph</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Audited Official Splits (<code>models/asset_manifest.json</code>)</div>
+            <table>
+              <thead><tr><th>Split</th><th>Patches</th><th>Source Groups</th><th><code>_Img</code> Views</th><th>Usage</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Training</strong></td><td class="mono">15,663</td><td class="mono">15 groups</td><td class="mono">53</td><td>Model training &amp; shift ref</td></tr>
+                <tr><td><strong>Validation</strong></td><td class="mono">3,572</td><td class="mono">8 (incl. <code>bam5</code>)</td><td class="mono">32</td><td>Calibration &amp; thresholds</td></tr>
+                <tr><td><strong>Testing</strong></td><td class="mono">2,729</td><td class="mono">6 test films</td><td class="mono">24</td><td>Untouched final eval</td></tr>
+                <tr><td><strong>Total</strong></td><td class="mono"><strong>21,964</strong></td><td class="mono"><strong>29 disjoint</strong></td><td class="mono"><strong>109</strong></td><td>0 prefix overlap verified</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card warn-left">
+            <div class="card-title">Audited Dataset Realities &amp; Constraints</div>
+            <ul>
+              <li><strong>Single dataset only:</strong> Zero external datasets (SWRD / GDXray) merged.</li>
+              <li><strong>Verified dimensions:</strong> All 21,964 PNGs are <code>227&times;227</code> mode <code>L</code> (internal README still quotes parent <code>224&times;224</code>).</li>
+              <li><strong>Parser &amp; skew caveats:</strong> Group IDs parse on <code>^([^_]+)_</code> to retain <code>bam5</code> (463 val patches). Test <code>lack_of_penetration</code> appears in only <strong>2 films</strong> (<code>RRT-22R</code>, <code>RRT-30R</code>); train includes tiny <code>RRT-09R</code> (5) &amp; <code>RRT-11R</code> (4).</li>
+              <li><strong>Undocumented tokens:</strong> Filename tokens <code>A80</code> / <code>S#</code> are undocumented; zero physical meanings invented.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Test films: RRT-22R, RRT-29R, RRT-30R, RRT-42R, RRT-90R, RRT-98R</span><span>Slide 05 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 06: CORE ARCHITECTURE (3 MODELS) -->
+    <section class="slide" data-title="Strictly 3 Core Models & Contracts" data-note="Cite exact audited MB sizes, exact Grad-CAM layers (layer4[-1].conv2 & top_activation), embedding dims, and U-Net's supporting visual role.">
+      <div class="slide-top">
+        <span class="kicker">Strict 3-Model Architecture</span>
+        <span class="slide-tag">Slide 06 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Core Deep-Learning Inventory (Strictly Three Models)</h2>
+        <p class="slide-sub">Audited checkpoints in <code>models/asset_manifest.json</code> — zero extra neural networks</p>
+      </div>
+      <div class="body-area">
+        <table>
+          <thead><tr><th>Model &amp; Audited Size</th><th>Framework</th><th>Verified Input Contract</th><th>Output &amp; Internal Probes</th><th>Role &amp; Key Caveat</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>1. ResNet18</strong><br/><span class="mono" style="font-size:10.5px;">best_resnet18.pth (42.719 MB)</span></td>
+              <td>PyTorch 2.4</td>
+              <td class="mono" style="font-size:11px;">(B, 3, 224, 224) float32<br/>[0,1] + ImageNet norm</td>
+              <td>(B, 4) logits · <code>avgpool</code> <strong>512-d</strong><br/>Grad-CAM: <code>layer4[-1].conv2</code></td>
+              <td><strong>Classifier 1</strong> (79.99% Test FP32)<br/>Raw ECE 0.1724; weak LOP on RRT-30R</td>
+            </tr>
+            <tr>
+              <td><strong>2. EfficientNetB0</strong><br/><span class="mono" style="font-size:10.5px;">classifier_efficientnetb0_v1.keras (44.318 MB)</span></td>
+              <td>TF / Keras 3.13</td>
+              <td class="mono" style="font-size:11px;">(B, 227, 227, 1) float32<br/>Raw Grayscale <strong>[0.0, 255.0]</strong></td>
+              <td>(B, 4) softmax + logits · <code>gap</code> <strong>1280-d</strong><br/>Grad-CAM: <code>top_activation</code></td>
+              <td><strong>Classifier 2</strong> (81.86% Test)<br/>Internal scaling breaks (~25%) if fed [0,1]</td>
+            </tr>
+            <tr>
+              <td><strong>3. U-Net (EffNetB0 Enc)</strong><br/><span class="mono" style="font-size:10.5px;">segmentation_unet_v2.keras (98.068 MB)</span></td>
+              <td>TF / Keras 3.13</td>
+              <td class="mono" style="font-size:11px;">(B, 224, 224, 1) float32<br/>Raw Grayscale <strong>[0.0, 255.0]</strong></td>
+              <td>(B, 224, 224, 1) sigmoid<br/><code>segmentation_output</code></td>
+              <td><strong>Supporting Visual Evidence Only</strong><br/>Weak Grad-CAM pseudo-masks; non-gating</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="card">
+          <strong>Verified Execution &amp; Order:</strong> Canonical classes <code>[crack, lack_of_penetration, no_defect, porosity]</code>. Sequential TF-first loading (<code>tensorflow</code> before <code>torch</code>, <code>sys.modules["pyarrow"]=None</code>) prevents Windows DLL collisions &amp; VRAM spikes.
+        </div>
+      </div>
+      <div class="slide-foot"><span>ImageQualityAnalyzer &amp; DomainShiftAnalyzer are classical/statistical modules, not 4th neural nets</span><span>Slide 06 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 07: CV CONCEPTS -->
+    <section class="slide" data-title="Computer-Vision Foundations in Simple Terms" data-note="Translate pixels, convolutions, embeddings, pseudo-masks, and calibration for students new to CV, pointing to the 39-concept offline textbook.">
+      <div class="slide-top">
+        <span class="kicker">Conceptual Foundations</span>
+        <span class="slide-tag">Slide 07 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Computer-Vision Foundations in Simple Terms</h2>
+        <p class="slide-sub">From 8-bit metal density numbers to calibrated probabilities, embeddings, and selective screening</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-4">
+          <div class="card">
+            <div class="card-title">Pixels &amp; Kernels</div>
+            <p>Grayscale X-rays are 2D grids (0..255). Sliding learned <code>3&times;3</code> kernels detects crack edges, seams &amp; gas pores anywhere.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">GAP Embeddings</div>
+            <p>Global Average Pooling distills spatial maps into <code>512-d</code> / <code>1280-d</code> vectors — feeding dense heads and patch shift distance.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">Pseudo-Masks</div>
+            <p>U-Net learns from coarse Grad-CAM pseudo-masks, not expert tracings — giving visual context without pixel-truth claims.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">Calibration &amp; JSD</div>
+            <p><code>softmax(z/T)</code> fixes overconfidence without changing rank; base-2 <code>JSD</code> measures belief conflict in <code>[0, 1]</code>.</p>
+          </div>
+        </div>
+        <div class="card" style="padding:12px 16px;">
+          <svg viewBox="0 0 920 115" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block; font-family:sans-serif; font-size:12px;">
+            <rect x="8" y="24" width="145" height="64" rx="5" fill="#292F32"/>
+            <text x="80" y="51" text-anchor="middle" fill="#FFF" font-weight="bold">Grayscale Grid</text>
+            <text x="80" y="69" text-anchor="middle" fill="#C9CCC4" font-size="11">0..255 Metal Density</text>
+
+            <line x1="153" y1="56" x2="188" y2="56" stroke="#D46E3E" stroke-width="2"/>
+            <rect x="188" y="24" width="160" height="64" rx="5" fill="#F8F7F3" stroke="#D46E3E"/>
+            <text x="268" y="51" text-anchor="middle" fill="#252A2D" font-weight="bold">Conv + GAP</text>
+            <text x="268" y="69" text-anchor="middle" fill="#686D68" font-size="11">512d &amp; 1280d Vectors</text>
+
+            <line x1="348" y1="56" x2="383" y2="56" stroke="#477A92" stroke-width="2"/>
+            <rect x="383" y="24" width="165" height="64" rx="5" fill="#F8F7F3" stroke="#477A92"/>
+            <text x="465" y="51" text-anchor="middle" fill="#252A2D" font-weight="bold">Logits &amp; Scaling</text>
+            <text x="465" y="69" text-anchor="middle" fill="#686D68" font-size="11">softmax(z / T_val)</text>
+
+            <line x1="548" y1="56" x2="583" y2="56" stroke="#31775B" stroke-width="2"/>
+            <rect x="583" y="24" width="165" height="64" rx="5" fill="#F8F7F3" stroke="#31775B"/>
+            <text x="665" y="51" text-anchor="middle" fill="#252A2D" font-weight="bold">Stability + Shift</text>
+            <text x="665" y="69" text-anchor="middle" fill="#686D68" font-size="11">4 Tweaks + Ref Dist</text>
+
+            <line x1="748" y1="56" x2="780" y2="56" stroke="#292F32" stroke-width="2"/>
+            <rect x="780" y="24" width="132" height="64" rx="5" fill="#F6E9E1" stroke="#D46E3E"/>
+            <text x="846" y="51" text-anchor="middle" fill="#252A2D" font-weight="bold">QGSE Verdict</text>
+            <text x="846" y="69" text-anchor="middle" fill="#B9572D" font-size="11">4-State Gate Matrix</text>
+          </svg>
+        </div>
+      </div>
+      <div class="slide-foot"><span>See docs/04_CORE_COMPUTER_VISION_EXPLAINED.html for all 39 offline concepts</span><span>Slide 07 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 08: END-TO-END WORKFLOW -->
+    <section class="slide" data-title="System Architecture & End-to-End Flow" data-note="Trace a single uploaded radiograph patch through magic-byte validation, quality Q, sequential 3-model inference, stability, domain shift, 4-state gates, and SQLite audit.">
+      <div class="slide-top">
+        <span class="kicker">Runtime Architecture &amp; Pipeline</span>
+        <span class="slide-tag">Slide 08 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">System Architecture &amp; End-to-End Patch Workflow</h2>
+        <p class="slide-sub">Auditable sequential pipeline orchestrated by <code>backend/service.py</code></p>
+      </div>
+      <div class="body-area">
+        <div class="card" style="padding:14px 16px;">
+          <svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block; font-family:sans-serif; font-size:11.5px;">
+            <rect x="8" y="16" width="152" height="58" rx="5" fill="#292F32"/>
+            <text x="84" y="40" text-anchor="middle" fill="#FFF" font-weight="bold">1. Patch Guard</text>
+            <text x="84" y="57" text-anchor="middle" fill="#C9CCC4" font-size="10">Magic bytes, 64..512px</text>
+
+            <line x1="160" y1="45" x2="192" y2="45" stroke="#D46E3E" stroke-width="2"/>
+            <rect x="192" y="16" width="166" height="58" rx="5" fill="#F8F7F3" stroke="#D46E3E"/>
+            <text x="275" y="40" text-anchor="middle" fill="#252A2D" font-weight="bold">2. Quality Vector Q</text>
+            <text x="275" y="57" text-anchor="middle" fill="#686D68" font-size="10">Laplacian, Contrast, MAD Noise</text>
+
+            <line x1="358" y1="45" x2="390" y2="45" stroke="#D46E3E" stroke-width="2"/>
+            <rect x="390" y="16" width="215" height="58" rx="5" fill="#F8F7F3" stroke="#477A92"/>
+            <text x="497" y="40" text-anchor="middle" fill="#252A2D" font-weight="bold">3. Sequential 3 Models</text>
+            <text x="497" y="57" text-anchor="middle" fill="#686D68" font-size="10">ResNet18 -&gt; EffNetB0 -&gt; U-Net (Aid)</text>
+
+            <line x1="605" y1="45" x2="637" y2="45" stroke="#D46E3E" stroke-width="2"/>
+            <rect x="637" y="16" width="152" height="58" rx="5" fill="#F8F7F3" stroke="#31775B"/>
+            <text x="713" y="40" text-anchor="middle" fill="#252A2D" font-weight="bold">4. XAI Overlays</text>
+            <text x="713" y="57" text-anchor="middle" fill="#686D68" font-size="10">Grad-CAM + Pseudo-Mask</text>
+
+            <line x1="789" y1="45" x2="818" y2="45" stroke="#D46E3E" stroke-width="2"/>
+            <rect x="818" y="16" width="134" height="58" rx="5" fill="#292F32"/>
+            <text x="885" y="40" text-anchor="middle" fill="#FFF" font-weight="bold">5. Calibration</text>
+            <text x="885" y="57" text-anchor="middle" fill="#C9CCC4" font-size="10">T_rn=1.864, T_eff=1.674</text>
+
+            <line x1="885" y1="74" x2="885" y2="112" stroke="#D46E3E" stroke-width="2"/>
+            <line x1="885" y1="112" x2="90" y2="112" stroke="#D46E3E" stroke-width="2"/>
+
+            <rect x="12" y="132" width="195" height="62" rx="5" fill="#F8F7F3" stroke="#477A92"/>
+            <text x="109" y="157" text-anchor="middle" fill="#252A2D" font-weight="bold">6. Disagreement</text>
+            <text x="109" y="174" text-anchor="middle" fill="#686D68" font-size="10">Agree, JSD, Margin, Entropy</text>
+
+            <line x1="207" y1="163" x2="232" y2="163" stroke="#477A92" stroke-width="2"/>
+            <rect x="232" y="132" width="205" height="62" rx="5" fill="#F8F7F3" stroke="#B47A29"/>
+            <text x="334" y="157" text-anchor="middle" fill="#252A2D" font-weight="bold">7. Stability (4 Tweaks)</text>
+            <text x="334" y="174" text-anchor="middle" fill="#686D68" font-size="10">Flip Rate, JSD &amp; Class Deltas</text>
+
+            <line x1="437" y1="163" x2="462" y2="163" stroke="#B47A29" stroke-width="2"/>
+            <rect x="462" y="132" width="205" height="62" rx="5" fill="#F8F7F3" stroke="#477A92"/>
+            <text x="564" y="157" text-anchor="middle" fill="#252A2D" font-weight="bold">8. Patch Domain Shift</text>
+            <text x="564" y="174" text-anchor="middle" fill="#686D68" font-size="10">512d + 1280d Train Ref Dist</text>
+
+            <line x1="667" y1="163" x2="692" y2="163" stroke="#D46E3E" stroke-width="2"/>
+            <rect x="692" y="132" width="258" height="62" rx="6" fill="#F6E9E1" stroke="#D46E3E" stroke-width="2"/>
+            <text x="821" y="157" text-anchor="middle" fill="#252A2D" font-weight="bold">9. QGSE + Two-Stage + Audit</text>
+            <text x="821" y="174" text-anchor="middle" fill="#B9572D" font-size="10">4-State Gates &amp; Immutable SQLite Row</text>
+          </svg>
+        </div>
+        <div class="grid-2">
+          <div class="card"><div class="card-title">Evidence Preservation</div><p>Raw PNGs, overlays, calibrated probs, quality <code>Q</code>, stability deltas, shift z-scores, and reviewer notes stored per sanitized <code>WSQ-*</code> ID.</p></div>
+          <div class="card"><div class="card-title">Failure &amp; Security Safety</div><p>Restricted CORS, invalid/oversized uploads rejected cleanly with HTTP 400; missing checkpoints never emit fake predictions.</p></div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>21/21 automated backend tests passing (scenario, smoke &amp; API integration)</span><span>Slide 08 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 09: RELIABILITY SIGNALS -->
+    <section class="slide" data-title="Reliability Signals: Calibration, JSD, Stability & Shift" data-note="Explain all 4 reliability dimensions cleanly, including the ensemble calibration caveat verified in E11 and why Q differs from Stability.">
+      <div class="slide-top">
+        <span class="kicker">Reliability Science</span>
+        <span class="slide-tag">Slide 09 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Reliability Signals: Calibration, Disagreement, Stability &amp; Shift</h2>
+        <p class="slide-sub">All parameters fitted strictly on training/validation data — zero test leakage</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-4">
+          <div class="card accent-left">
+            <div class="card-title">A. Calibration</div>
+            <p>Val-fitted <code>T_rn=1.8639</code>, <code>T_eff=1.6745</code> cut test ECE (<code>0.1724&rarr;0.1456</code>, <code>0.1493&rarr;0.1267</code>) &amp; NLL. Mean ensemble hits best test ECE (<code>0.1144</code>), whereas extra <code>T_ens=0.8380</code> slightly hurts OOD test (<code>0.1185</code>).</p>
+          </div>
+          <div class="card accent-left">
+            <div class="card-title">B. Disagreement</div>
+            <p>Models agree on <code>89.89%</code> (<code>15.45%</code> error) vs. disagree on <code>10.11%</code> (<strong><code>30.80%</code> error</strong> — <code>1.993&times;</code> higher). Mean JSD nearly doubles on errors (<code>0.0920</code> vs <code>0.0492</code>).</p>
+          </div>
+          <div class="card accent-left">
+            <div class="card-title">C. Stability (E6)</div>
+            <p>4 mild transforms (<code>0.90&times;</code> contrast, <code>&sigma;=4</code> noise, <code>3&times;3</code> blur, <code>+12</code> bright). Error climbs across tiers: <code>stable</code> <strong>14.81%</strong> &rarr; <code>moderate</code> <strong>27.57%</strong> &rarr; <code>unstable</code> <strong>37.24%</strong>.</p>
+          </div>
+          <div class="card accent-left">
+            <div class="card-title">D. Domain Shift (E7)</div>
+            <p>Ledoit-Wolf whitened distances on <code>512d</code>/<code>1280d</code> train stats (<code>N=15,663</code>), val thresholds <code>p95=5.23</code>, <code>p99=10.75</code>. Patch-level risk indicator only.</p>
+          </div>
+        </div>
+        <div class="card">
+          <strong>Crucial Distinction:</strong> Quality <code>Q</code> measures <em>whether the incoming scan is noisy/blurry</em>; Stability measures <em>whether the neural boundary flips</em>; Patch Domain Shift measures <em>embedding distance from training patches</em>.
+        </div>
+      </div>
+      <div class="slide-foot"><span>CalibrationManager defaults ensemble_calibration_applied=false per E11 OOD findings</span><span>Slide 09 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 10: TWO-STAGE & 4-STATE GATE MATRIX -->
+    <section class="slide" data-title="Two-Stage Screening, Candidate Sets & 4-State Gates" data-note="Show the upgraded QGSE decision logic: Stage A P(defect), Stage B candidate class chips, 4-state GateStatus matrix, and non-gating U-Net.">
+      <div class="slide-top">
+        <span class="kicker">QGSE Selective Routing</span>
+        <span class="slide-tag">Slide 10 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Two-Stage Screening, Candidate Sets &amp; 4-State Gate Matrix</h2>
+        <p class="slide-sub">Replacing binary flags with explicit 4-state auditability and subtype ambiguity handling</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Explicit 4-State Reliability Gate Matrix</div>
+            <table>
+              <thead><tr><th>Gate</th><th>Status Values &amp; Routing Trigger</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Quality (Q) &amp; Calibration</strong></td><td><code>Poor</code>/<code>Uncertain</code> &rarr; <span class="pill pill-err">FAILED</span></td></tr>
+                <tr><td><strong>Confidence / False-Clear</strong></td><td>Conf &lt; <code>0.75</code>, Margin &lt; <code>0.20</code>, Ent &gt; <code>0.85</code>, or <code>P(defect)&ge;0.20</code> on <code>no_defect</code></td></tr>
+                <tr><td><strong>Agreement / JSD</strong></td><td><code>ResNet18 &ne; EffNetB0</code> or <code>JSD &gt; 0.20</code> &rarr; <span class="pill pill-err">FAILED</span></td></tr>
+                <tr><td><strong>Perturbation Stability</strong></td><td>Flip &gt; <code>25%</code> or JSD &gt; <code>0.06</code>; skipped &rarr; <span class="pill pill-muted">NOT EVALUATED</span></td></tr>
+                <tr><td><strong>Patch Domain Shift</strong></td><td><code>shift_score &ge; p99 (10.75)</code> &rarr; <span class="pill pill-err">FAILED</span></td></tr>
+                <tr><td><strong>U-Net Pseudo-Mask</strong></td><td>Supporting visual aid only (missing &rarr; <span class="pill pill-warn">UNAVAILABLE</span>)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-title">Two-Stage Screening &amp; Transparent Outcomes</div>
+            <ul>
+              <li><strong>Stage A (<code>P(defect)</code>):</strong> <code>1 - P(no_defect)</code> prevents subtype uncertainty from causing false <code>no_defect</code> clearances.</li>
+              <li><strong>Stage B (Candidate Chips):</strong> Surfaces ambiguity sets (e.g. <code>Crack / Lack of Penetration ambiguity</code>) when top subtypes tie closely.</li>
+            </ul>
+            <div style="display:flex; flex-direction:column; gap:7px; margin-top:8px;">
+              <div style="background:var(--success-soft); padding:7px 10px; border-radius:4px; border-left:4px solid var(--success); font-size:12px;">
+                <strong class="mono" style="color:var(--success);">PREDICTION</strong> (<code>ACCEPTED PREDICTION</code>, <code>requires_human_review=false</code>)
+              </div>
+              <div style="background:var(--warning-soft); padding:7px 10px; border-radius:4px; border-left:4px solid var(--warning); font-size:12px;">
+                <strong class="mono" style="color:var(--warning);">POTENTIAL_DEFECT</strong> (<code>ACCEPTED PREDICTION</code>, <code>verification_recommended=true</code>)
+              </div>
+              <div style="background:var(--danger-soft); padding:7px 10px; border-radius:4px; border-left:4px solid var(--danger); font-size:12px;">
+                <strong class="mono" style="color:var(--danger);">HUMAN_REVIEW</strong> (Plain-English <code>decision_explanation</code> + candidate chips)
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Never conflates skipped/unavailable modules with PASSED</span><span>Slide 10 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 11: EXPLAINABILITY & WORKSTATION -->
+    <section class="slide" data-title="Explainability & Human Review Workstation" data-note="Contrast Grad-CAM attention vs U-Net pseudo-masks explicitly and point out the immutable human-review audit trail.">
+      <div class="slide-top">
+        <span class="kicker">Visual Interpretability &amp; Audit</span>
+        <span class="slide-tag">Slide 11 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Explainability: Grad-CAM, Weak Pseudo-Masks &amp; Audit Trail</h2>
+        <p class="slide-sub">Side-by-side visual inspection with strict honesty disclaimers and persistent inspector sign-off</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Two Distinct Visual Evidence Layers</div>
+            <ul>
+              <li><strong>Grad-CAM (<code>layer4[-1].conv2</code> &amp; <code>top_activation</code>):</strong> Explicitly labeled <em>"Classifier attention, not defect boundaries"</em>.</li>
+              <li><strong>U-Net Overlay (<code>segmentation_output</code>):</strong> Explicitly labeled <em>"Weakly supervised pseudo-mask, not expert truth"</em> (Test Defect AUROC <strong>0.9927</strong>; no millimeter metrology).</li>
+              <li><strong>Interactive Viewer:</strong> Zoom, pan, synced compare, 0–100% opacity slider &amp; CSS-only contrast slider.</li>
+              <li><strong>Audit Form (<code>PATCH /api/inspection/{id}/review</code>):</strong> Persists <code>reviewer_name</code>, <code>reviewer_decision</code>, <code>reviewer_notes</code> &amp; UTC time without mutating AI verdicts.</li>
+            </ul>
+          </div>
+          <div class="card dark">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div class="card-title" style="margin:0; color:#FFF;">Illustrative Case Walkthrough</div>
+              <span class="pill pill-warn">ILLUSTRATIVE EXAMPLE</span>
+            </div>
+            <p style="font-size:12px; color:#C9CCC4; margin-bottom:8px;">Structure matching live Detailed Viewer output:</p>
+            <div style="font-size:12px; line-height:1.6;" class="mono">
+              <div>Stage A P(defect): 99.6% (defect_suspected)</div>
+              <div>Stage B Candidates: [crack, lack_of_penetration]</div>
+              <div>Gates: Quality=PASSED | Agree=FAILED (JSD 0.36)</div>
+              <div>Stability=FAILED | Shift=PASSED | U-Net=PASSED</div>
+              <div style="color:#F0A37E; font-weight:700; margin-top:8px;">&rarr; HUMAN_REVIEW: "Human review required because classifiers disagree (Crack / LOP ambiguity) &amp; unstable."</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Explainability &ne; Expert Ground Truth · Human retains final authority</span><span>Slide 11 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 12: TRACK A & RRT-30R DOMAIN SHIFT -->
+    <section class="slide" data-title="Track A Baselines & RRT-30R Domain Shift" data-note="Present exact Track A baseline metrics, the dominant LOP->Crack confusion on RRT-30R, and the honest E7 finding that global Mahalanobis distance gives 0.4985 AUROC on RRT-30R.">
+      <div class="slide-top">
+        <span class="kicker">Track A Evaluation &amp; E2 / E7 Findings</span>
+        <span class="slide-tag">Slide 12 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Track A Baselines &amp; <code>RRT-30R</code> Domain-Shift Deep Dive</h2>
+        <p class="slide-sub">Official test split (N=2,729 across 6 radiographs) — uncovering where errors actually concentrate</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">E1–E3 Baselines &amp; Per-Film Test Accuracy</div>
+            <table>
+              <thead><tr><th>Source Film / Model</th><th>N</th><th>ResNet18</th><th>EffNetB0</th><th>Dual Mean</th></tr></thead>
+              <tbody>
+                <tr><td><code>RRT-22R</code> (LOP/PO)</td><td class="mono">566</td><td class="mono">92.05%</td><td class="mono">85.51%</td><td class="mono">91.52%</td></tr>
+                <tr><td><code>RRT-29R</code> (CR/ND/PO)</td><td class="mono">265</td><td class="mono">79.62%</td><td class="mono">91.70%</td><td class="mono">89.06%</td></tr>
+                <tr style="background:var(--danger-soft);"><td><strong><code>RRT-30R</code> (381 LOP)</strong></td><td class="mono"><strong>591</strong></td><td class="mono"><strong>39.93%</strong></td><td class="mono"><strong>48.39%</strong></td><td class="mono"><strong>43.99%</strong></td></tr>
+                <tr><td><code>RRT-42R</code> / <code>90R</code> / <code>98R</code></td><td class="mono">1,307</td><td class="mono">81–100%</td><td class="mono">92–100%</td><td class="mono">92–100%</td></tr>
+                <tr><td><strong>All 6 Test Films (Total)</strong></td><td class="mono"><strong>2,729</strong></td><td class="mono"><strong>79.99%</strong></td><td class="mono"><strong>81.86%</strong></td><td class="mono"><strong>83.00%</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card warn-left">
+            <div class="card-title">Critical E2 &amp; E7 Scientific Findings</div>
+            <ul>
+              <li><strong><code>RRT-30R</code> dominates test errors:</strong> Produces <strong><code>331</code> of <code>464</code></strong> consensus errors (<code>71.34%</code>) — all <code>lack_of_penetration &rarr; crack</code> at high confidence (<code>mean 0.9229</code>, low JSD <code>0.0609</code>).</li>
+              <li><strong>Other 5 test films (N=2,138):</strong> Consensus accuracy reaches <strong><code>93.78%</code></strong> (<code>+10.78%</code> in LORO).</li>
+              <li><strong>Honest E7 Domain-Shift Finding:</strong> Training-only Ledoit-Wolf Mahalanobis distance scores only <code>0.4985</code> AUROC on <code>RRT-30R</code> (<code>0.6105</code> RN, <code>0.4101</code> Eff; <code>0%</code> TPR at val <code>p95</code>) because <code>RRT-30R</code> LOP patches map <em>onto</em> the training <code>crack</code> manifold!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>E5 Noise sigma=25 stress test: standalone drops to 73–75%, QGSE Quality Gate defers 100%</span><span>Slide 12 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 13: TRACK B GROUPED CV, CLUSTER CIs & ABLATION -->
+    <section class="slide" data-title="Track B Cluster CIs & U-Net Ablation (E10/E11)" data-note="Explain why patch CIs mislead by ~12x compared to 6-radiograph cluster bootstrap CIs, state Kaggle T4 retrain status honestly, and explain why U-Net hard gate was removed.">
+      <div class="slide-top">
+        <span class="kicker">Track B Statistical Validation &amp; E10 Ablation</span>
+        <span class="slide-tag">Slide 13 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Track B: 29-Group CV, Cluster Bootstrap CIs &amp; U-Net Ablation</h2>
+        <p class="slide-sub">Accounting for source-radiograph correlation and auditing every QGSE component</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Track A Patch CI vs. Track B Cluster 95% CI (5,000 resamples)</div>
+            <table>
+              <thead><tr><th>Model (N=2,729)</th><th>Acc</th><th>Patch 95% CI</th><th>6-Film Cluster CI</th><th>Width Ratio</th></tr></thead>
+              <tbody>
+                <tr><td>ResNet18</td><td class="mono">79.99%</td><td class="mono">[78.5%, 81.5%]</td><td class="mono"><strong>[58.2%, 94.8%]</strong></td><td class="mono">12.33&times;</td></tr>
+                <tr><td>EfficientNetB0</td><td class="mono">81.86%</td><td class="mono">[80.4%, 83.3%]</td><td class="mono"><strong>[64.5%, 93.6%]</strong></td><td class="mono">9.92&times;</td></tr>
+                <tr><td>Dual Consensus</td><td class="mono">83.00%</td><td class="mono">[81.5%, 84.4%]</td><td class="mono"><strong>[63.1%, 95.5%]</strong></td><td class="mono">11.49&times;</td></tr>
+              </tbody>
+            </table>
+            <p style="margin-top:8px; font-size:12px; color:var(--text-secondary);"><strong>29-Group CV:</strong> <code>StratifiedGroupKFold(5)</code> feasible (0 missing classes; plain <code>GroupKFold</code> fails). 5-fold frozen probe OOF = <code>92.91%</code>; full <code>--mode kaggle_retrain</code> script-ready for T4 (unexecuted locally).</p>
+          </div>
+          <div class="card success-left">
+            <div class="card-title">E10 Ablation: Why U-Net Was Removed as a Hard Gate</div>
+            <table>
+              <thead><tr><th>QGSE Variant</th><th>Cov.</th><th>Acc.</th><th>False Clears</th></tr></thead>
+              <tbody>
+                <tr><td>Baseline Consensus</td><td class="mono">100.0%</td><td class="mono">83.00%</td><td class="mono">8 (0.37%)</td></tr>
+                <tr><td>4. Q + Unc + Agree (No U-Net)</td><td class="mono">84.57%</td><td class="mono">85.44%</td><td class="mono">1 (0.06%)</td></tr>
+                <tr><td>5. Old QGSE (+ U-Net Gate)</td><td class="mono">83.99%</td><td class="mono">85.38%</td><td class="mono">0 (0.00%)</td></tr>
+                <tr><td><strong>8. Improved QGSE (No U-Net)</strong></td><td class="mono"><strong>84.10%</strong></td><td class="mono"><strong>85.36%</strong></td><td class="mono"><strong>1 (0.06%)</strong></td></tr>
+              </tbody>
+            </table>
+            <p style="margin-top:7px; font-size:12px;">U-Net hard gate flagged <strong>159/160 (99.38%)</strong> val &amp; <strong>15/16 (93.75%)</strong> test false alarms on true <code>no_defect</code> — kept strictly as visual evidence.</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Cluster 95% CI for Improved QGSE: [62.95%, 98.41%] · Patch CI: [83.83%, 86.80%]</span><span>Slide 13 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 14: MATCHED COVERAGE & TWO-STAGE (WITH SVG CHART) -->
+    <section class="slide" data-title="Matched-Coverage Evaluation (E8) & Two-Stage Screening (E9)" data-note="Walk through the offline SVG Risk-Coverage/Accuracy-Coverage chart at 50-90% matched coverage, note why EffNet Conf cherry-picks porosity, and highlight Stage A 0.99998 AUROC + Candidate Sets.">
+      <div class="slide-top">
+        <span class="kicker">Fair Selective Comparison (E8 &amp; E9)</span>
+        <span class="slide-tag">Slide 14 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Matched-Coverage Evaluation (E8) &amp; Two-Stage Screening (E9)</h2>
+        <p class="slide-sub">Comparing selectors fairly at identical coverage levels (50%–90%) and preventing false clearances</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card" style="padding:12px 14px;">
+            <div class="card-title">Accepted Accuracy at Matched Coverage (E8, Test N=2,729)</div>
+            <svg viewBox="0 0 460 225" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block; font-family:sans-serif; font-size:10.5px;">
+              <!-- Grid & Axes: X = 50,60,70,80,90% (x=55..425); Y = 80%..96% (y=185..25) -->
+              <line x1="55" y1="25" x2="55" y2="185" stroke="#686D68" stroke-width="1.2"/>
+              <line x1="55" y1="185" x2="430" y2="185" stroke="#686D68" stroke-width="1.2"/>
+              <line x1="55" y1="145" x2="430" y2="145" stroke="#E2E2DC" stroke-dasharray="3,3"/>
+              <line x1="55" y1="105" x2="430" y2="105" stroke="#E2E2DC" stroke-dasharray="3,3"/>
+              <line x1="55" y1="65" x2="430" y2="65" stroke="#E2E2DC" stroke-dasharray="3,3"/>
+              <line x1="55" y1="25" x2="430" y2="25" stroke="#E2E2DC" stroke-dasharray="3,3"/>
+              <text x="48" y="188" text-anchor="end" fill="#686D68">80%</text>
+              <text x="48" y="148" text-anchor="end" fill="#686D68">84%</text>
+              <text x="48" y="108" text-anchor="end" fill="#686D68">88%</text>
+              <text x="48" y="68" text-anchor="end" fill="#686D68">92%</text>
+              <text x="48" y="28" text-anchor="end" fill="#686D68">96%</text>
+              <text x="65" y="201" text-anchor="middle" fill="#686D68">50%</text>
+              <text x="155" y="201" text-anchor="middle" fill="#686D68">60%</text>
+              <text x="245" y="201" text-anchor="middle" fill="#686D68">70%</text>
+              <text x="335" y="201" text-anchor="middle" fill="#686D68">80%</text>
+              <text x="425" y="201" text-anchor="middle" fill="#686D68">90%</text>
+              <!-- y = 185 - (acc - 80) * 10 -->
+              <!-- Disagreement JSD: 89.96 (85.4), 88.88 (96.2), 87.91 (105.9), 85.71 (127.9), 83.96 (145.4) -->
+              <polyline fill="none" stroke="#999D97" stroke-width="2" stroke-dasharray="4,3" points="65,85.4 155,96.2 245,105.9 335,127.9 425,145.4"/>
+              <!-- ResNet18 Conf: 92.60 (59.0), 90.84 (76.6), 88.80 (97.0), 86.90 (116.0), 83.92 (145.8) -->
+              <polyline fill="none" stroke="#477A92" stroke-width="2" points="65,59.0 155,76.6 245,97.0 335,116.0 425,145.8"/>
+              <!-- Improved QGSE: 93.18 (53.2), 90.96 (75.4), 88.64 (98.6), 86.21 (122.9), 84.32 (141.8) -->
+              <polyline fill="none" stroke="#D46E3E" stroke-width="3" points="65,53.2 155,75.4 245,98.6 335,122.9 425,141.8"/>
+              <circle cx="65" cy="53.2" r="3.5" fill="#D46E3E"/>
+              <circle cx="155" cy="75.4" r="3.5" fill="#D46E3E"/>
+              <circle cx="245" cy="98.6" r="3.5" fill="#D46E3E"/>
+              <circle cx="335" cy="122.9" r="3.5" fill="#D46E3E"/>
+              <circle cx="425" cy="141.8" r="3.5" fill="#D46E3E"/>
+              <!-- Legend -->
+              <line x1="65" y1="216" x2="85" y2="216" stroke="#D46E3E" stroke-width="3"/>
+              <text x="90" y="219" fill="#252A2D" font-weight="bold">Improved QGSE (0 False Clears &le;80%)</text>
+              <line x1="295" y1="216" x2="315" y2="216" stroke="#477A92" stroke-width="2"/>
+              <text x="320" y="219" fill="#686D68">ResNet Conf</text>
+              <line x1="390" y1="216" x2="410" y2="216" stroke="#999D97" stroke-width="2" stroke-dasharray="4,3"/>
+              <text x="415" y="219" fill="#686D68">JSD</text>
+            </svg>
+          </div>
+          <div class="card">
+            <div class="card-title">Key Matched-Coverage &amp; Two-Stage Insights</div>
+            <ul>
+              <li><strong>Balanced Coverage Matters:</strong> At 50% coverage, <code>EffNet Conf</code> hits <code>94.06%</code> only by accepting <code>93.5%</code> easy <code>porosity</code> while dropping <code>71.7%</code> of <code>no_defect</code>. <code>Improved QGSE</code> maintains <strong><code>93.18% &rarr; 86.21%</code></strong> (50–80%) with <code>64.3%–96.1%</code> <code>no_defect</code> coverage &amp; <strong><code>0</code> false clears</strong>.</li>
+              <li><strong>Stage A <code>P(defect)</code> (E9):</strong> Val <code>AUROC=1.0000</code>, Test <strong><code>0.99998</code></strong> (<code>99.954%</code> defect recall at <code>0.20</code>).</li>
+              <li><strong>Stage B Candidate Sets:</strong> <code>{crack, LOP}</code> chips raise test set coverage <code>83.00% &rarr; 85.86%</code> (<code>43.99% &rarr; 49.07%</code> on <code>RRT-30R</code>), recovering <code>78/464</code> errors cleanly.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Source: matched_coverage_e8.json &amp; two_stage_screening_e9.json</span><span>Slide 14 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 15: HYPOTHESES & LIMITATIONS -->
+    <section class="slide" data-title="Hypotheses (H1–H5) & Key Limitations" data-note="Summarize H1-H5 outcomes and state the 4 honest limitations upfront — this builds academic credibility in defense.">
+      <div class="slide-top">
+        <span class="kicker">Scientific Validation &amp; Boundaries</span>
+        <span class="slide-tag">Slide 15 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Hypotheses (H1–H5) &amp; Honest Limitations</h2>
+        <p class="slide-sub">Clear empirical evidence paired with explicit disclosure of scope and failure modes</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Pre-Registered Hypotheses Verified</div>
+            <ul>
+              <li><strong>H1 (Degradation):</strong> Noise/blur/contrast drops cut accuracy (<code>&sigma;=25</code>: EffNet <code>81.86%&rarr;73.29%</code>).</li>
+              <li><strong>H2 (Quality Q):</strong> Classical quality gate caught <strong>100%</strong> of <code>&sigma;=25</code> noise scans.</li>
+              <li><strong>H3 (Calibration):</strong> Val T-scaling cut Test ECE &amp; NLL cleanly; ensemble caveat characterized.</li>
+              <li><strong>H4 (Disagreement/Stability):</strong> Disagreement doubled error (<code>30.80%</code> vs <code>15.45%</code>); unstable error <code>2.5&times;</code> higher (<code>37.24%</code> vs <code>14.81%</code>).</li>
+              <li><strong>H5 (Selective Risk):</strong> Improved QGSE cut error &amp; preserved <strong>0 false clears</strong> through 80% matched coverage.</li>
+            </ul>
+          </div>
+          <div class="card danger-left">
+            <div class="card-title">Explicit Limitations &amp; Safety Rules</div>
+            <ul>
+              <li><strong>6 test radiographs:</strong> Wide cluster CIs (<code>[63.1%, 95.5%]</code>); <code>RRT-30R</code> drives <code>71.3%</code> of errors &amp; defeats Mahalanobis OOD alone.</li>
+              <li><strong>Patch-level only:</strong> Validated on <code>64–512 px</code> patches; full weld strips unsupported.</li>
+              <li><strong>Weak U-Net pseudo-masks:</strong> Supporting visual aid only; no expert pixel truth or mm IQI metrology.</li>
+              <li><strong>Not certified NDT software:</strong> Research screening tool — never ASME/ISO/AWS acceptance.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot"><span>Honest framing: Temperature Scaling &amp; JSD are established math; contribution is validated integration</span><span>Slide 15 / 16</span></div>
+    </section>
+
+    <!-- SLIDE 16: CONCLUSION & FUTURE WORK -->
+    <section class="slide" data-title="Conclusion & Future Work" data-note="Summarize engineering & scientific deliverables concisely and close with realistic future directions.">
+      <div class="slide-top">
+        <span class="kicker">Summary &amp; Roadmap</span>
+        <span class="slide-tag">Slide 16 / 16</span>
+      </div>
+      <div>
+        <h2 class="slide-title">Conclusion &amp; Future Research Directions</h2>
+        <p class="slide-sub">Reproducible, uncertainty-aware patch screening on a strict three-model foundation</p>
+      </div>
+      <div class="body-area">
+        <div class="grid-2">
+          <div class="card success-left">
+            <div class="card-title">What WeldSight-Q Delivered</div>
+            <ul>
+              <li>Strictly 3 audited models (<code>ResNet18</code>, <code>EfficientNetB0</code>, <code>U-Net</code>) with isolated preprocessing and <code>21/21</code> passing backend tests.</li>
+              <li>Offline 7-view Light-First Workstation with patch guards, 4-state gates, two-stage <code>P(defect)</code>, candidate chips, Grad-CAM/U-Net overlays &amp; immutable SQLite review trail.</li>
+              <li>Rigorous Track A + Track B evaluation (E1–E12): cluster CIs, <code>RRT-30R</code> shift audit, U-Net ablation, matched coverage &amp; 39-concept guide.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">Future Research Directions</div>
+            <ul>
+              <li><strong>Kaggle T4 5-Fold Retraining:</strong> Execute <code>run_grouped_cv.py --mode kaggle_retrain</code> across all 29 radiographs.</li>
+              <li><strong>Multi-Site &amp; Full-Strip Radiography:</strong> Sliding-window tiling, IQI scale calibration &amp; multi-machine external validation.</li>
+              <li><strong>Expert Pixel Annotations:</strong> Fine-tune U-Net on radiographer-drawn masks for certified IoU/Dice.</li>
+              <li><strong>LOP Seam Generalization:</strong> Collect <code>RRT-30R</code>-like weld root variations &amp; active reviewer feedback.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card dark" style="text-align:center; padding:14px;">
+          <strong>Thank You — Live Workstation Demo &amp; Questions Welcome</strong>
+        </div>
+      </div>
+      <div class="slide-foot"><span>WeldSight-Q Complete Package · Zero External CDN Dependencies</span><span>Slide 16 / 16</span></div>
+    </section>
+
+  </main>
+
+  <footer class="controls">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="prevBtn" type="button">&larr; Prev</button>
+      <button class="ctrl-btn" id="nextBtn" type="button">Next &rarr;</button>
+      <span class="mono" id="slideCounter" style="margin-left:8px;">Slide 1 / 16</span>
+    </div>
+    <div id="slideTitleBar" style="color:#C9CCC4; font-weight:500;">Title: WeldSight-Q</div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="notesBtn" type="button">Notes (N)</button>
+      <button class="ctrl-btn" id="fsBtn" type="button">Fullscreen (F)</button>
+    </div>
+  </footer>
+</div>
+
+<div class="notes-drawer" id="notesDrawer">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+    <strong style="color:var(--accent);">Speaker Cue</strong>
+    <button class="ctrl-btn" id="closeNotesBtn" type="button" style="padding:2px 8px;">&times;</button>
+  </div>
+  <div id="notesText"></div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const total = slides.length;
+  let current = 0;
+
+  function showSlide(idx) {
+    current = Math.max(0, Math.min(total - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle("active", i === current));
+    document.getElementById("slideCounter").textContent = `Slide ${current + 1} / ${total}`;
+    document.getElementById("progressFill").style.width = `${((current + 1) / total) * 100}%`;
+    document.getElementById("prevBtn").disabled = current === 0;
+    document.getElementById("nextBtn").disabled = current === total - 1;
+    const active = slides[current];
+    document.getElementById("slideTitleBar").textContent = active.dataset.title || "";
+    document.getElementById("notesText").textContent = active.dataset.note || "";
+  }
+
+  document.getElementById("prevBtn").addEventListener("click", () => showSlide(current - 1));
+  document.getElementById("nextBtn").addEventListener("click", () => showSlide(current + 1));
+  document.getElementById("notesBtn").addEventListener("click", () => {
+    document.getElementById("notesDrawer").classList.toggle("open");
+  });
+  document.getElementById("closeNotesBtn").addEventListener("click", () => {
+    document.getElementById("notesDrawer").classList.remove("open");
+  });
+  document.getElementById("fsBtn").addEventListener("click", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+      e.preventDefault();
+      showSlide(current + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      showSlide(current - 1);
+    } else if (e.key === "f" || e.key === "F") {
+      document.getElementById("fsBtn").click();
+    } else if (e.key === "n" || e.key === "N") {
+      document.getElementById("notesBtn").click();
+    }
+  });
+
+  showSlide(0);
+</script>
+</body>
+</html>

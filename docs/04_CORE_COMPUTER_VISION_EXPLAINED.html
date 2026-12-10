@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Core Computer Vision Explained From Zero (All 39 Concepts) — WeldSight-Q</title>
+  <style>
+    :root {
+      --canvas: #F3F2EE;
+      --surface: #FFFFFF;
+      --surface-subtle: #F8F7F3;
+      --text-primary: #252A2D;
+      --text-secondary: #5D625E;
+      --border: #DEDFD8;
+      --accent: #D46E3E;
+      --accent-soft: #F6E9E1;
+      --graphite: #292F32;
+      --success: #31775B;
+      --info: #477A92;
+      --warning: #B47A29;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.6;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      min-height: 100vh;
+    }
+    .toc {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .toc h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin: 0 0 8px; }
+    .toc-group { font-size: 11px; font-weight: 700; color: var(--text-secondary); margin: 14px 0 6px; text-transform: uppercase; }
+    .toc a {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      text-decoration: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    .toc a:hover { background: var(--accent-soft); color: var(--accent); }
+    main { max-width: 1000px; margin: 0 auto; padding: 32px 28px 64px; }
+    .hero {
+      background: var(--graphite);
+      color: #FFFFFF;
+      padding: 28px 32px;
+      border-radius: 6px;
+      border-left: 5px solid var(--accent);
+      margin-bottom: 22px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 28px; }
+    .hero p { margin: 0; color: #D4D7D1; font-size: 14.5px; }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .search-box {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 14px;
+      background: var(--surface);
+    }
+    .count-badge {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      border-radius: 5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .part-heading {
+      margin: 26px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--accent);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--graphite);
+    }
+    .concept-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+    .concept-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid var(--surface-subtle);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .concept-title { font-size: 16.5px; font-weight: 700; margin: 0; }
+    .concept-num {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      font-size: 13.5px;
+    }
+    .c-box { background: var(--surface-subtle); padding: 10px 12px; border-radius: 4px; }
+    .c-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 3px; }
+    .formula-box {
+      margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      background: #292F32;
+      color: #F3F2EE;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-size: 12.3px;
+      overflow-x: auto;
+    }
+    .diagram-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      margin: 16px 0 22px;
+    }
+    .limit-note {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: #7A4B12;
+      background: #F6EEDC;
+      padding: 7px 10px;
+      border-left: 3px solid var(--warning);
+      border-radius: 3px;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    @media print {
+      .toc, .search-row { display: none; }
+      .layout { display: block; }
+      .concept-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <h2>WeldSight-Q Study Guide</h2>
+    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;">All 39 Computer Vision &amp; Reliability Concepts (Offline)</div>
+
+    <div class="toc-group">Part A: X-Ray Pixels &amp; Preprocessing</div>
+    <a href="#c1">01. Computer Vision</a>
+    <a href="#c2">02. Digital Images</a>
+    <a href="#c3">03. Pixels, Grayscale &amp; RGB</a>
+    <a href="#c4">04. Radiographic X-Rays</a>
+    <a href="#c5">05. Image Preprocessing</a>
+    <a href="#c6">06. Resizing &amp; Interpolation</a>
+    <a href="#c7">07. Normalization</a>
+    <a href="#c8">08. Contrast Enhancement</a>
+    <a href="#c9">09. Gaussian Blur</a>
+    <a href="#c10">10. Gaussian Noise</a>
+    <a href="#c11">11. Data Augmentation</a>
+
+    <div class="toc-group">Part B: CNNs &amp; Core Classifiers</div>
+    <a href="#c12">12. Convolution Operation</a>
+    <a href="#c13">13. Kernels &amp; Feature Maps</a>
+    <a href="#c14">14. Edge Detection &amp; Laplacian</a>
+    <a href="#c15">15. CNN Architecture</a>
+    <a href="#c16">16. Pooling &amp; GAP Embeddings</a>
+    <a href="#c17">17. Activation Functions</a>
+    <a href="#c18">18. Fully Connected Layers</a>
+    <a href="#c19">19. Softmax &amp; Probabilities</a>
+    <a href="#c20">20. Transfer Learning</a>
+    <a href="#c21">21. ResNet18 &amp; Skip Connections</a>
+    <a href="#c22">22. EfficientNetB0 Scaling</a>
+    <a href="#c23">23. Image Classification</a>
+
+    <div class="toc-group">Part C: XAI, Stability, Domain Shift &amp; QGSE</div>
+    <a href="#c24">24. Encoder-Decoder Architecture</a>
+    <a href="#c25">25. U-Net &amp; Skip Connections</a>
+    <a href="#c26">26. Semantic Segmentation</a>
+    <a href="#c27">27. Masks &amp; Overlays</a>
+    <a href="#c28">28. Weakly Supervised Pseudo-Masks</a>
+    <a href="#c29">29. Grad-CAM Explainability</a>
+    <a href="#c30">30. Quality Vector Q (Non-Neural)</a>
+    <a href="#c31">31. Confidence &amp; Calibration</a>
+    <a href="#c32">32. JSD &amp; Model Disagreement</a>
+    <a href="#c33">33. Prediction Stability</a>
+    <a href="#c34">34. Domain Shift &amp; Embedding Distance</a>
+    <a href="#c35">35. Patch-Level vs. Full-Film Scope</a>
+    <a href="#c36">36. Two-Stage P(defect) &amp; Candidate Sets</a>
+    <a href="#c37">37. Grouped CV &amp; Cluster Bootstrap CIs</a>
+    <a href="#c38">38. Selective Prediction &amp; Matched Coverage</a>
+    <a href="#c39">39. Human Review &amp; Auditability</a>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <h1>Core Computer Vision Explained From Zero</h1>
+      <p>Beginner-friendly interactive textbook covering all 39 concepts inside WeldSight-Q: image fundamentals, strictly 3 core models, weak pseudo-masks, stability, domain shift, grouped statistics, selective screening, and human review. Zero external dependencies.</p>
+    </div>
+
+    <div class="search-row">
+      <input type="search" id="conceptSearch" class="search-box" placeholder="Filter 39 concepts (e.g., pseudo-mask, stability, domain shift, bootstrap, two-stage, JSD, ResNet)..." />
+      <div class="count-badge" id="visibleCount">39 / 39 concepts</div>
+    </div>
+
+    <div class="diagram-panel">
+      <div style="font-size:13px; font-weight:700; margin-bottom:8px;">Visual Mental Map — Strictly 3 Models + Reliability Signals + 4-State Selective Gate</div>
+      <svg viewBox="0 0 920 215" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block; font-family:sans-serif; font-size:12px;">
+        <rect x="10" y="70" width="128" height="74" rx="6" fill="#292F32"/>
+        <text x="74" y="100" text-anchor="middle" fill="#FFFFFF" font-weight="bold">Weld X-Ray Patch</text>
+        <text x="74" y="118" text-anchor="middle" fill="#C9CCC4" font-size="11">Patch-Level Scope</text>
+        <text x="74" y="133" text-anchor="middle" fill="#C9CCC4" font-size="10">Quality Vector Q</text>
+
+        <line x1="138" y1="107" x2="182" y2="38" stroke="#D46E3E" stroke-width="2"/>
+        <line x1="138" y1="107" x2="182" y2="107" stroke="#477A92" stroke-width="2"/>
+        <line x1="138" y1="107" x2="182" y2="176" stroke="#31775B" stroke-width="2"/>
+
+        <rect x="182" y="12" width="228" height="52" rx="5" fill="#F8F7F3" stroke="#D46E3E"/>
+        <text x="296" y="33" text-anchor="middle" fill="#252A2D" font-weight="bold">1. ResNet18 (PyTorch)</text>
+        <text x="296" y="49" text-anchor="middle" fill="#5D625E" font-size="10.5">224x224x3 [0,1] -> Probs + 512d avgpool</text>
+
+        <rect x="182" y="81" width="228" height="52" rx="5" fill="#F8F7F3" stroke="#477A92"/>
+        <text x="296" y="102" text-anchor="middle" fill="#252A2D" font-weight="bold">2. EfficientNetB0 (Keras)</text>
+        <text x="296" y="118" text-anchor="middle" fill="#5D625E" font-size="10.5">227x227x1 [0,255] -> Probs + 1280d gap</text>
+
+        <rect x="182" y="150" width="228" height="52" rx="5" fill="#F8F7F3" stroke="#31775B"/>
+        <text x="296" y="171" text-anchor="middle" fill="#252A2D" font-weight="bold">3. U-Net (EffNetB0 Enc)</text>
+        <text x="296" y="187" text-anchor="middle" fill="#5D625E" font-size="10.5">Weak Pseudo-Mask Aid (NOT 3rd Vote)</text>
+
+        <line x1="410" y1="38" x2="462" y2="107" stroke="#999D97" stroke-width="2"/>
+        <line x1="410" y1="107" x2="462" y2="107" stroke="#999D97" stroke-width="2"/>
+        <line x1="410" y1="176" x2="462" y2="107" stroke="#999D97" stroke-width="2"/>
+
+        <rect x="462" y="34" width="236" height="146" rx="6" fill="#FFFFFF" stroke="#292F32" stroke-width="1.5"/>
+        <text x="580" y="57" text-anchor="middle" fill="#252A2D" font-weight="bold">QGSE Reliability &amp; 4-State Gates</text>
+        <text x="580" y="77" text-anchor="middle" fill="#5D625E" font-size="11">Quality Q &middot; Calibration &middot; JSD</text>
+        <text x="580" y="95" text-anchor="middle" fill="#5D625E" font-size="11">Perturbation Stability (4 mild transforms)</text>
+        <text x="580" y="113" text-anchor="middle" fill="#5D625E" font-size="11">Patch Domain-Shift Risk Indicator</text>
+        <text x="580" y="131" text-anchor="middle" fill="#5D625E" font-size="11">Two-Stage P(defect) &amp; Candidate Sets</text>
+        <text x="580" y="151" text-anchor="middle" fill="#D46E3E" font-size="10.5" font-weight="bold">PASSED | FAILED | NOT EVALUATED | UNAVAILABLE</text>
+        <text x="580" y="168" text-anchor="middle" fill="#686D68" font-size="10">U-Net = Supporting Visual Evidence</text>
+
+        <line x1="698" y1="107" x2="736" y2="70" stroke="#31775B" stroke-width="2"/>
+        <line x1="698" y1="107" x2="736" y2="144" stroke="#B94E49" stroke-width="2"/>
+
+        <rect x="736" y="42" width="174" height="52" rx="5" fill="#E5F0E9" stroke="#31775B"/>
+        <text x="823" y="64" text-anchor="middle" fill="#1E563F" font-weight="bold">ACCEPTED PREDICTION</text>
+        <text x="823" y="80" text-anchor="middle" fill="#1E563F" font-size="10">PREDICTION / POTENTIAL_DEFECT</text>
+
+        <rect x="736" y="118" width="174" height="52" rx="5" fill="#F7E8E5" stroke="#B94E49"/>
+        <text x="823" y="140" text-anchor="middle" fill="#8C312D" font-weight="bold">HUMAN REVIEW REQUIRED</text>
+        <text x="823" y="156" text-anchor="middle" fill="#8C312D" font-size="10">Plain-English Explanation + Audit</text>
+      </svg>
+    </div>
+
+    <div id="conceptsContainer"></div>
+  </main>
+</div>
+
+<script>
+const CONCEPTS = [
+  // PART A
+  ["c1","01","A","What Is Computer Vision?","Teaching computers to extract meaningful patterns and decisions from digital image pixel grids.","Reduces inspector fatigue when screening noisy radiographs while escalating uncertain scans safely.","Turns X-ray matrices into quality metrics, defect probabilities, heatmaps, and selective screening decisions.","Like training an apprentice to measure X-ray shadows quantitatively instead of guessing at a glance.","backend/service.py orchestrating Quality, 3 Models, Calibration, Stability, Domain Shift & QGSE.",null,"Learns statistical pixel patterns rather than true metallurgical physics; vulnerable to unseen scanner shifts."],
+  ["c2","02","A","What Is a Digital Image?","A rectangular 2D matrix (spreadsheet) where every cell stores a numeric brightness intensity.","Computers cannot process continuous radiation directly; they sample brightness onto discrete pixels.","In 8-bit grayscale (uint8), pixel I(i,j) is an integer in 0..255 (0=black, 255=white). 16-bit images rescale cleanly.","A paint-by-numbers grid filled with brightness integers instead of color names.","RIAWELC-RS PNGs decode into (227, 227) uint8 arrays inside backend/preprocessing/pipelines.py.",null,"Information finer than one pixel cell cannot be recovered once captured."],
+  ["c3","03","A","Pixels, Resolution, Grayscale & RGB","Pixel = one cell; Resolution = W x H; Grayscale = 1 brightness channel; RGB = 3 color channels (Red, Green, Blue).","Radiographs record 1-channel X-ray absorption, while daylight ImageNet models expect 3-channel RGB.","EfficientNetB0 & U-Net take 1-channel grayscale directly; ResNet18 replicates grayscale x3 into RGB.","One black-and-white pencil sheet vs. three stacked transparent colored sheets.","Handled independently per model in backend/preprocessing/pipelines.py.",null,"Replicating grayscale x3 satisfies RGB shape without creating new physical information."],
+  ["c4","04","A","What Is an X-Ray Radiographic Image?","Industrial shadow photograph created by passing X-rays through solid steel welds onto a detector.","Surface cameras cannot look inside welded metal joints for hidden internal flaws.","Dense solid steel absorbs X-rays while cracks, lack of penetration, or gas pores transmit different local densities.","Like a medical chest X-ray checking bone fractures, applied to steel pipelines and pressure vessels.","All 21,964 patches in RIAWELC-RS are 227x227 cropped weld radiographic patches.",null,"Hairline cracks oriented sideways to the beam can cast faint contrast."],
+  ["c5","05","A","Image Preprocessing","Deterministic resizing, channel formatting, and intensity scaling applied before neural inference.","Different architectures require exact pixel scales matching how they were trained.","Converts decoded uint8 grayscale into model-specific tensors cleanly without overwriting original pixels.","Preparing ingredients differently for three separate recipes before cooking.","ResNet18 uses [0,1]+ImageNet norm; EfficientNetB0 & U-Net use [0.0, 255.0] raw grayscale floats.",null,"Preprocessing mismatches fail silently — feeding [0,1] into EfficientNetB0 drops accuracy to ~25%."],
+  ["c6","06","A","Image Resizing & Interpolation","Changing grid dimensions (e.g., 227x227 -> 224x224) using weighted neighbor averaging.","ResNet18 and U-Net require 224x224 grids, while dataset patches are 227x227.","Interpolation computes smooth weighted averages across neighboring pixels when resizing.","Re-tiling a mosaic floor onto a slightly smaller frame.","ResNet18 & U-Net resize to 224x224; EfficientNetB0 keeps native 227x227.",null,"Aggressive downsampling on large full radiographs would erase 1-pixel cracks — hence patch-level guards."],
+  ["c7","07","A","Normalization","Rescaling raw pixel intensities onto a stable numeric range expected by trained weights.","Prevents scale mismatch between [0,1] standardized inputs and [0,255] internal Keras layers.","ResNet18: x_norm = (x/255 - mean) / std; EfficientNetB0 & U-Net keep [0.0, 255.0] float32.","Converting Celsius and Fahrenheit readings onto a common thermometer scale.","preprocess_for_resnet18 vs preprocess_for_efficientnet / preprocess_for_unet.","x_norm,c = (x / 255.0 - mu_c) / sigma_c  [mu=(0.485,0.456,0.406), sigma=(0.229,0.224,0.225)]","Cannot automatically rescue heavily clipped or differently exposed radiographs."],
+  ["c8","08","A","Contrast Enhancement & Reduction","Widening pixel brightness differences around the image mean (higher alpha) or compressing them (lower alpha).","Faint weld flaws disappear when film contrast is washed out.","Scales deviation from mean gray level I_bar and clips into [0, 255].","Turning the contrast knob on a dim monitor so subtle shadows separate.","contrast_std in ImageQualityAnalyzer; 0.90x in Stability; 0.5x/0.3x in E5; display-only UI slider.","I_new(i,j) = clip((I(i,j) - I_bar) * alpha + I_bar, 0, 255)","Increasing contrast simultaneously amplifies background radiographic grain noise."],
+  ["c9","09","A","Gaussian Blur","Softening sharp edges using a bell-curve weighted average across neighboring pixels.","Models focal-spot unsharpness and detector motion defocus in industrial X-rays.","Convolves the image with a Gaussian kernel of radius sigma and size k x k.","Looking through slightly frosted glass or an out-of-focus camera lens.","Measured inversely by Laplacian variance; probed mildly (3x3, sigma=0.6) in Stability and harshly (k=5,9) in E5.",null,"Blur erases high-frequency edges — which directly blurs out thin crack lines."],
+  ["c10","10","A","Gaussian Noise","Random bell-curve fluctuations added independently to every pixel.","Models quantum X-ray photon grain and electronic detector readout static.","Adds independent samples epsilon ~ N(0, sigma^2) clipped to [0, 255].","Static snow speckles on a weak television broadcast.","Measured via Immerkaer 3x3 MAD filter (noise_sigma); probed at sigma=4 (Stability) and sigma=12,25 (E5).","I_noisy(i,j) = clip(I(i,j) + epsilon_{i,j}, 0, 255),  epsilon ~ N(0, sigma^2)","Dense speckles can resemble tiny circular porosity defects unless flagged by Quality Vector Q."],
+  ["c11","11","A","Data Augmentation","Creating label-preserving geometric variants (flips/rotations) on TRAINING batches only.","15,663 training patches alone risk memorizing exact weld positions.","Applied dynamically during training while validation and test splits stay untouched.","Studying blueprints rotated sideways before taking an exam.","Used offline in WeldSight_RIAWELC_RS_Training_Kaggle.ipynb; zero cross-split leakage.",null,"Severe artificial warping can alter defect geometry and teach incorrect class cues."],
+
+  // PART B
+  ["c12","12","B","Convolution Operation","Sliding a small matrix of learned weights (kernel) across an image, multiplying and summing.","Detects local flaw signatures (edges, pores, seams) anywhere inside the patch.","At each coordinate (i,j), sums element-wise products between kernel K and local patch + bias b.","Sliding a physical stencil cutout across a blueprint to spot every 'T' junction.","Core mathematical layer inside ResNet18, EfficientNetB0, and U-Net.","S(i,j) = sum_u sum_v I(i+u, j+v) * K(u,v) + b","Small 3x3 kernels see narrow local windows until stacked across many deep layers."],
+  ["c13","13","B","Kernels & Feature Maps","Kernel = learned filter weights; Feature Map = 2D response grid showing where that kernel fired.","Networks need hundreds of specialized detectors for edges, loops, and weld textures.","Applying C kernels in parallel generates an (H', W', C) tensor stack of feature maps.","A stack of transparent highlighters: one highlights vertical seams, another highlights round pores.","ResNet18 layer4 outputs 512 maps (7x7); EfficientNetB0 top_activation outputs 1,280 maps.",null,"Early layers encode raw edges; only deep maps correspond to semantic defect categories."],
+  ["c14","14","B","Filters & Edge Detection","Fixed or learned kernels responding strongly where brightness jumps sharply (edges) and ~0 on flat metal.","Cracks and seam roots produce sharp brightness discontinuities against smooth steel.","Laplacian filter compares center pixels against immediate neighbors; variance measures overall sharpness.","Running a fingertip across paper: flat pages feel smooth (~0), creases pop out.","cv2.Laplacian variance computes blur_laplacian_var inside ImageQualityAnalyzer.",null,"High-frequency random noise spikes also increase Laplacian variance unless noise_sigma checks them."],
+  ["c15","15","B","CNN Architecture","Layered neural pipeline chaining convolutions, non-linearities, pooling, and prediction heads.","Hand-crafted pixel rules break under real X-ray variations; CNNs learn hierarchical features.","Edges -> textures -> defect motifs -> global embeddings -> 4-class logits or pixel maps.","An assembly line progressing from edge spotters to senior defect specialists.","Drives all 3 core neural networks (ResNet18, EfficientNetB0, U-Net).",null,"Outputs confident guesses even on corrupted or shifted scans unless wrapped in reliability gates."],
+  ["c16","16","B","Pooling & GAP Embeddings","Shrinking spatial grids (MaxPool) or averaging each entire feature map down to 1 scalar (Global Average Pooling).","Reduces compute, adds mild shift tolerance, and creates compact feature embeddings.","GAP averages every spatial position (i,j) in each channel c into one summary scalar.","Summarizing each chapter of a book into a single executive score.","ResNet18 avgpool (512-d) & EfficientNetB0 gap (1280-d) power both classification heads and Domain-Shift distances!","GAP(A_c) = (1 / (H*W)) * sum_i sum_j A_{c,i,j}","Discards pixel coordinates (why U-Net adds skip connections and Grad-CAM hooks earlier maps)."],
+  ["c17","17","B","Activation Functions","Non-linear switches (ReLU, Swish/SiLU, Sigmoid) applied after linear layers.","Without non-linearity, deep stacked layers collapse into one flat linear matrix multiply.","ReLU(x)=max(0,x); Swish(x)=x*sigmoid(x); Sigmoid(x)=1/(1+e^-x) bounds pixels in (0,1).","A one-way valve letting positive defect evidence flow forward while suppressing negatives.","ReLU in ResNet18/Grad-CAM; Swish in EfficientNetB0; Sigmoid at U-Net's output layer.",null,"Unbounded positive pre-softmax activations contribute directly to overconfident logits."],
+  ["c18","18","B","Fully Connected (Linear/Dense) Layers","Final matrix multiply mapping global pooled features into 4 raw class logits.","Combines evidence across all 512 or 1,280 global channels into a 4-class scorecard.","Matrix multiply z = W*h + b yielding raw logits z = [z0, z1, z2, z3].","A jury combining weighted reports from hundreds of detectives into 4 verdict scores.","model.fc (512->4) in ResNet18; gap->predictions (1280->4) pre-softmax extraction in EfficientNetAdapter.","z = W * h + b  (z in R^4)","No spatial coordinates remain once GAP flattens the grid; explainability needs Grad-CAM."],
+  ["c19","19","B","Softmax & Class Probabilities","Exponentiates and normalizes 4 raw logits into positive probabilities summing to 1.0 (100%).","Converts arbitrary negative/large raw scores into comparable class shares.","Applies exp(z_k / T) divided by sum over all 4 classes; T=1 raw, T>1 calibrated.","Converting judges' raw point totals into percentage vote shares.","Canonical outputs across [crack, lack_of_penetration, no_defect, porosity].","p_k = exp(z_k / T) / sum_{j=0..3} exp(z_j / T)","Exponential scaling turns modest logit gaps into ~99% certainty even on wrong predictions."],
+  ["c20","20","B","Transfer Learning","Initializing with ImageNet-pretrained weights and fine-tuning on RIAWELC-RS weld X-rays.","15,663 patches are too few to train deep CNNs reliably from scratch without overfitting.","Reuses general edge/texture filters while adapting upper blocks and the 4-class head.","Hiring an experienced photographer to learn steel X-ray inspection rather than starting from scratch.","Used by ResNet18, EfficientNetB0, and U-Net's EfficientNetB0 encoder.",null,"ImageNet comes from RGB daylight photos, so validation calibration and unseen-film checks remain essential."],
+  ["c21","21","B","ResNet18 & Residual Connections (Model 1)","18-layer CNN adding shortcut highways y = F(x) + x around convolutional blocks.","Solves vanishing gradients so deeper networks optimize cleanly.","Blocks learn residual refinements F(x) added directly back to the untouched input x.","Editing a report using Track Changes instead of retyping the whole page each draft.","Model 1: models/resnet18/best_resnet18.pth (PyTorch), Classifier 1.","y = F(x) + x","Raw logits are overconfident without temperature scaling and drop sharply on unseen film RRT-30R."],
+  ["c22","22","B","EfficientNetB0 & Compound Scaling (Model 2)","Compact CNN scaling depth, width, and input resolution together in balanced proportions.","Achieves strong accuracy (44.318 MB checkpoint) using MBConv depthwise-separable blocks + channel attention.","Reweights channel importance inside each block while preserving native 227x227 resolution.","Upgrading an engine's displacement, airflow, and fuel delivery in balanced harmony.","Model 2: classifier_efficientnetb0_v1.keras (TF/Keras), Classifier 2.",null,"Contains internal scaling layers expecting [0.0, 255.0] grayscale floats; fails silently if fed [0,1]."],
+  ["c23","23","B","Image Classification","Assigning one overall category label and probability vector to an entire radiographic patch.","Fast automated triage across the 4 canonical weld categories.","Maps input tensor -> 4 calibrated class probabilities.","Sorting X-ray cards into 4 labeled trays on an inspector's desk.","Performed independently by ResNet18 and EfficientNetB0.",null,"Answers WHAT dominates the patch, not WHERE defective pixels sit."],
+
+  // PART C
+  ["c24","24","C","Encoder-Decoder Architecture","Two-stage CNN compressing pixels down to semantic meaning (Encoder), then expanding back to pixel resolution (Decoder).","Classifiers discard spatial grids; localization needs a full-resolution output map.","Encoder downsamples 224 -> 7 bottleneck; Decoder upsamples progressively back to 224x224.","Distilling a blueprint to a concept list, then redrawing a highlighted spatial locator map.","Backbone of Model 3 (segmentation_unet_v2.keras): EfficientNetB0 encoder + U-Net decoder.",null,"Bottleneck compression blurs tiny edges unless rescued by skip connections."],
+  ["c25","25","C","U-Net & Skip Connections (Model 3)","Encoder-decoder copying sharp early encoder maps directly into matching decoder upsampling stages.","Preserves fine spatial alignment lost during downsampling.","Concatenates high-resolution encoder tensors with upsampled decoder tensors; 1x1 conv + sigmoid outputs [0,1].","Tracing a city map with semi-transparent tracing paper laid over street lines.","Model 3: segmentation_unet_v2.keras (TF/Keras) outputting (224,224,1) foreground probabilities.",null,"Trained on Grad-CAM pseudo-masks in RIAWELC-RS — NOT expert radiographer pixel outlines!"],
+  ["c26","26","C","Semantic Segmentation","Predicting a foreground defect probability for every individual pixel (224x224 = 50,176 pixels).","Gives human reviewers localized spatial cues alongside image-level class labels.","Final sigmoid head maps each pixel coordinate (i,j) to p_{i,j} in [0, 1].","Coloring suspicious flaws directly onto a printed X-ray film with a highlighter.","UNetSegmentationAdapter produces foreground probability maps, masks, and summary area/peak stats.",null,"1-channel foreground map cannot tell crack from porosity and must NEVER act as a 3rd classifier vote."],
+  ["c27","27","C","Masks & Overlays","Mask = binary highlight map (p >= 0.5); Overlay = translucent colored highlight blended onto the original X-ray.","Binary masks hide steel anatomy; overlays keep weld seams visible underneath highlights.","I_overlay = (1 - alpha)*I_gray + alpha*I_color with adjustable opacity alpha in [0, 1].","Laying a tinted red transparency over an X-ray on a viewing lightbox.","Saved as unet_mask.png & unet_overlay.png with 0-100% opacity slider & Synced Compare in UI.",null,"Hard 0.5 thresholding hides sub-threshold pixels; inspect continuous overlays too."],
+  ["c28","28","C","Weakly Supervised Pseudo-Masks","Training segmentation targets derived automatically from Grad-CAM heatmaps instead of human pixel polygons.","Annotating 21,964 radiographs pixel-by-pixel is costly, so RIAWELC-RS used Grad-CAM pseudo-masks.","Thresholded classifier attention maps act as synthetic training masks for U-Net.","Asking someone to trace rough circles around a laser pointer beam and treating them as ground truth.","Disclosed in UI, configs, and docs; ablation E10 tests whether hard U-Net gating helps or hurts.",null,"Pseudo-mask Dice/IoU is NOT expert localization truth and gives zero physical millimeter dimensions."],
+  ["c29","29","C","Grad-CAM Explainability","Gradient-weighted Class Activation Map highlighting coarse regions pushing a class logit upward.","Lets inspectors verify whether a classifier focused on real weld flaws or border artifacts.","Computes spatial mean gradient weights alpha_k^c over last conv maps A_k, followed by ReLU.","A thermal spotlight showing which part of the film convinced the classifier.","Computed for both ResNet18 (layer4[-1].conv2) and EfficientNetB0 (top_activation) in backend/explainability/gradcam.py.","L_GradCAM^c = ReLU(sum_k alpha_k^c * A_k),  alpha_k^c = mean_{i,j}(dy^c / dA_{k,i,j})","Coarse 7x7 upsampled heatmaps show classifier attention, NOT ground-truth defect boundaries."],
+  ["c30","30","C","Classical Image-Quality Assessment (Q)","Non-neural OpenCV/NumPy measurements: Q = [blur, contrast, noise, brightness, resolution] + exposure clipping.","Catches blurry, noisy, dark, or washed-out radiographs before classifiers make silent errors.","Computes Laplacian variance, RMS contrast std, Immerkaer 3x3 MAD noise_sigma, mean brightness, clipping.","Checking focus, exposure meter, and film grain before letting an expert read an X-ray.","ImageQualityAnalyzer (backend/quality/analyzer.py) using validation-derived thresholds.",null,"Smooth clean no_defect steel naturally has lower Laplacian variance than rough cracks — hence validation-derived thresholds."],
+  ["c31","31","C","Confidence, Calibration & Ensemble Caveat","Scaling logits by validation-fitted T>0 so 80% predicted confidence matches ~80% true accuracy.","Uncalibrated CNNs emit ~99% confidence on mistakes. Also: averaging two calibrated models can shift ensemble calibration!","p_cal = softmax(z / T) preserves top-1 ranking while improving ECE, Brier Score, and NLL. Mean ensembles may need post-ensemble calibration check.","Calibrating a weather forecaster until 70%-rain forecasts actually rain ~70% of the time.","CalibrationManager (backend/calibration/manager.py) supporting individual & ensemble calibration checks.","ECE = sum_b (|B_b|/N)*|acc(B_b)-conf(B_b)|;  Brier = (1/N)*sum ||p - y||_2^2","Single-scalar temperature T cannot fix rank-order errors or severe cross-film shift (RRT-30R)."],
+  ["c32","32","C","Jensen-Shannon Divergence (JSD) & Disagreement","Symmetric base-2 distance [0.0, 1.0] measuring how differently ResNet18 and EfficientNetB0 score the 4 classes.","When two independent architectures disagree, error likelihood rises sharply.","Compares P_RN and P_EFF against their midpoint M = 0.5*(P_RN + P_EFF) alongside Margin & Entropy.","Measuring how far apart two doctors' diagnostic scorecards are before signing off.","ModelDisagreementAnalyzer (backend/decision_engine/disagreement.py).","JSD(P||Q) = 0.5*KL_2(P||M) + 0.5*KL_2(Q||M),  M = 0.5*(P+Q) in [0.0, 1.0]","If both models share the exact same confident blind spot, JSD alone stays near 0."],
+  ["c33","33","C","Prediction Stability","Testing whether predicted class and probabilities remain steady under 4 mild radiographic perturbations.","Distinct from Quality Q: a crisp Good image can still sit on a fragile neural knife-edge!","Applies contrast 0.90x, noise sigma=4, blur 3x3 s=0.6, brightness +12 -> measures flip rate, JSD & per-class deltas.","Gently tapping a model bridge: sturdy trusses hold firm; fragile card-houses wobble or flip.","PerturbationStabilityAnalyzer (backend/decision_engine/stability.py).",null,"Adds extra forward passes (~30-60 ms locally) and cannot spot errors that are stably wrong."],
+  ["c34","34","C","Domain Shift & Embedding Distance","Statistical shift when incoming radiographs differ in contrast, grain, or seam geometry from training films.","Explains why ~97% validation drops on unseen test radiographs like RRT-30R.","Compares ResNet18 avgpool (512-d) / EffNetB0 gap (1280-d) embeddings to training-only centroids/covariances.","Recognizing an X-ray came from an unfamiliar scanner setting never seen in training textbooks.","DomainShiftAnalyzer (backend/decision_engine/domain_shift.py) + E2/E7 RRT-30R analysis.",null,"Patch-level statistical shift indicator only — flags unfamiliar embeddings without identifying physical film IDs."],
+  ["c35","35","C","Patch-Level vs. Full-Radiograph Scope","WeldSight-Q v1 validates cropped weld patches (~227x227 scale), NOT full multi-thousand-pixel weld strips.","Shrinking a 3000px full weld radiograph into 224x224 obliterates tiny hairline cracks.","Ingestion validates patch-appropriate dimensions/magic bytes and warns clearly in UI & API.","Using a microscope slide classifier vs. squeezing a panoramic X-ray sheet onto a postage stamp.","Patch-Level Domain Banner, Upload Guard, and pipelines.py dimension checks.",null,"Full-strip radiography requires sliding-window tiling + IQI physical scale calibration (future work)."],
+  ["c36","36","C","Two-Stage P(defect) & Candidate Class Sets","Stage A separates defect presence P(defect) = 1 - P(no_defect) from Stage B subtype & Candidate Class Sets.","Most errors are crack vs. lack_of_penetration subtype swaps; Stage A avoids clearing real defects as no_defect!","Computes P(defect) = P(crack)+P(LOP)+P(porosity); surfaces candidate chips (e.g., Crack / LOP) when subtypes tie closely.","Triage nurse confirming 'Needs urgent X-ray specialist' (Stage A) + 'Possible fracture or fissure' (Stage B).","Two-Stage Screening Card + Candidate Class Chips in qgse_decision & E9 evaluation.","P(defect) = P(crack) + P(lack_of_penetration) + P(porosity) = 1 - P(no_defect)","Does not eliminate subtype confusion itself — ensures ambiguity escalates safely instead of false clearance."],
+  ["c37","37","C","Grouped CV & Cluster Bootstrap CIs","Grouping patches by source radiograph (StratifiedGroupKFold / LORO) and resampling source films for 95% CIs.","Patches cropped from the same weld film are correlated; patch-level CIs wildly underestimate real uncertainty!","Track A preserves official 15/8/6 split; Track B evaluates all 29 source groups & resamples clusters with replacement.","Testing a tutor on 100 questions from 6 students: true sample size of students is 6, not 100.","experiments/cv/run_grouped_cv.py + Research Analytics Track A vs Track B CI tables.",null,"With only 6 test radiographs (29 total), honest cluster CIs are wide — reflecting true cross-film variance."],
+  ["c38","38","C","Selective Prediction, Matched Coverage & 4-State Gates","Abstaining when gates fail, comparing selectors fairly at fixed coverage (50%-90%), and tracking 4-state gate enums.","Comparing policies at different coverages is unfair; boolean flags falsely show disabled checks as passed.","Ranks risk scores at matched coverage (50..90%) measuring Accepted Risk & False-Clear Rate; reports PASSED/FAILED/NOT EVALUATED/UNAVAILABLE.","Comparing two airport scanners fairly by forcing both to auto-clear 80% of bags and counting missed threats.","SelectiveDecisionEngine (qgse.py), 4-State Gate Matrix UI, and E8 Matched-Coverage benchmarks.",null,"Lower risk requires sending more images to human review; thresholds need site recalibration."],
+  ["c39","39","C","Human Review & Auditability","Preserving original AI verdict, plain-English decision_explanation, and signed human reviewer decision side-by-side.","Safety-critical industrial screening must preserve human authority and immutable audit records.","PATCH /api/inspection/{id}/review stores reviewer_name, decision, notes & timestamp without overwriting AI outputs.","Medical PACS record storing AI triage metrics alongside the attending radiologist's signed diagnosis.","SQLite repository.py, Detailed Viewer Audit Form, and JSON/Markdown/HTML exports.",null,"Research screening prototype only — NEVER certified ASME, ISO 17636-2, or AWS weld acceptance."]
+];
+
+function renderConcepts(filter = "") {
+  const q = filter.trim().toLowerCase();
+  const root = document.getElementById("conceptsContainer");
+  const filtered = CONCEPTS.filter((c) => c.join(" ").toLowerCase().includes(q));
+  document.getElementById("visibleCount").textContent = `${filtered.length} / ${CONCEPTS.length} concepts`;
+  if (!filtered.length) {
+    root.innerHTML = `<div class="concept-card">No matching concept found for "${filter.replace(/</g, "&lt;")}".</div>`;
+    return;
+  }
+
+  const partTitles = {
+    A: "Part A — How Computers \"See\" X-Rays (Concepts 01–11)",
+    B: "Part B — How Neural Networks Read Images (Concepts 12–23)",
+    C: "Part C — Localization, Pseudo-Masks, Reliability & Research Science (Concepts 24–39)"
+  };
+
+  let html = "";
+  let lastPart = null;
+  for (const [id, num, part, title, defn, why, how, analogy, app, formula, limit] of filtered) {
+    if (part !== lastPart) {
+      html += `<div class="part-heading">${partTitles[part]}</div>`;
+      lastPart = part;
+    }
+    html += `
+      <article class="concept-card" id="${id}">
+        <div class="concept-header">
+          <h3 class="concept-title">${title}</h3>
+          <span class="concept-num">Concept ${num}</span>
+        </div>
+        <div class="concept-grid">
+          <div class="c-box"><div class="c-label">Simple Definition</div>${defn}</div>
+          <div class="c-box"><div class="c-label">Why It Exists</div>${why}</div>
+          <div class="c-box"><div class="c-label">How It Works</div>${how}</div>
+          <div class="c-box"><div class="c-label">Real-World Analogy</div>${analogy}</div>
+          <div class="c-box"><div class="c-label">Where Used in WeldSight-Q</div><code>${app}</code></div>
+        </div>
+        ${formula ? `<div class="formula-box">${formula}</div>` : ""}
+        <div class="limit-note"><strong>Limitation:</strong> ${limit}</div>
+      </article>
+    `;
+  }
+  root.innerHTML = html;
+}
+
+document.getElementById("conceptSearch").addEventListener("input", (e) => renderConcepts(e.target.value));
+renderConcepts();
+</script>
+</body>
+</html>

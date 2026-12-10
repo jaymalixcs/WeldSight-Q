@@ -6,7 +6,7 @@ import gc
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List
 
 import numpy as np
 import torch
@@ -107,8 +107,10 @@ class ResNet18Adapter:
             torch.cuda.empty_cache()
 
     @torch.no_grad()
-    def predict(self, radiograph: IngestedRadiograph | Any) -> ClassifierOutput:
-        """Run single-image inference and return canonical class probabilities and logits."""
+    def predict_with_embedding(
+        self, radiograph: IngestedRadiograph | Any
+    ) -> tuple[ClassifierOutput, np.ndarray]:
+        """Run single-image inference and return (ClassifierOutput, 512-d avgpool embedding)."""
         self.ensure_loaded()
         assert self.model is not None
 
@@ -120,10 +122,21 @@ class ResNet18Adapter:
             image_size=self.image_size,
         ).to(self.device)
 
-        logits_t = self.model(tensor)
+        captured: Dict[str, torch.Tensor] = {}
+
+        def _hook(_mod: nn.Module, _inp: Any, out: torch.Tensor) -> None:
+            captured["avgpool"] = out.flatten(1)
+
+        handle = self.model.avgpool.register_forward_hook(_hook)
+        try:
+            logits_t = self.model(tensor)
+        finally:
+            handle.remove()
+
         probs_t = torch.softmax(logits_t.float(), dim=1)
         logits_np = logits_t[0].float().cpu().numpy()
         probs_np = probs_t[0].cpu().numpy()
+        emb_np = captured["avgpool"][0].float().cpu().numpy().astype(np.float64)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
         # Normalize class order into CANONICAL_CLASSES
@@ -134,7 +147,7 @@ class ResNet18Adapter:
         pred_idx = int(np.argmax(ordered_probs))
         self.release_memory()
 
-        return ClassifierOutput(
+        out = ClassifierOutput(
             model_name="ResNet18",
             framework="PyTorch",
             model_version=self.model_version,
@@ -146,6 +159,13 @@ class ResNet18Adapter:
             logits=[float(x) for x in ordered_logits],
             inference_time_ms=round(elapsed_ms, 2),
         )
+        return out, emb_np
+
+    @torch.no_grad()
+    def predict(self, radiograph: IngestedRadiograph | Any) -> ClassifierOutput:
+        """Run single-image inference and return canonical class probabilities and logits."""
+        out, _ = self.predict_with_embedding(radiograph)
+        return out
 
     @torch.no_grad()
     def predict_batch(self, tensors: torch.Tensor) -> tuple[np.ndarray, np.ndarray]:
@@ -155,6 +175,23 @@ class ResNet18Adapter:
         logits_t = self.model(tensors.to(self.device))
         probs_t = torch.softmax(logits_t.float(), dim=1)
         return logits_t.float().cpu().numpy(), probs_t.cpu().numpy()
+
+    @torch.no_grad()
+    def extract_embeddings_batch(self, tensors: torch.Tensor) -> np.ndarray:
+        """Extract 512-d avgpool embeddings for a batch of preprocessed (N, 3, 224, 224) tensors."""
+        self.ensure_loaded()
+        assert self.model is not None
+        captured: Dict[str, torch.Tensor] = {}
+
+        def _hook(_mod: nn.Module, _inp: Any, out: torch.Tensor) -> None:
+            captured["avgpool"] = out.flatten(1)
+
+        handle = self.model.avgpool.register_forward_hook(_hook)
+        try:
+            _ = self.model(tensors.to(self.device))
+        finally:
+            handle.remove()
+        return captured["avgpool"].float().cpu().numpy().astype(np.float64)
 
     def status(self) -> Dict[str, Any]:
         return {
@@ -166,6 +203,7 @@ class ResNet18Adapter:
             "device": str(self.device),
             "input_shape": [None, 3, self.image_size, self.image_size],
             "output_shape": [None, len(self.class_names)],
+            "embedding_dim": 512,
             "class_names": self.class_names,
             "epoch": self.epoch,
             "val_macro_f1": self.val_macro_f1,

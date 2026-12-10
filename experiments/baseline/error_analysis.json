@@ -1,0 +1,894 @@
+{
+  "experiment": "E12: Systematic Test Error Analysis (RRT-30R & Candidate-Set Crack/LOP)",
+  "n_test": 2729,
+  "summary_counts": {
+    "total_errors": 464,
+    "rrt30r_errors": 331,
+    "non_rrt30r_errors": 133,
+    "rrt30r_share_of_errors": 0.71336,
+    "non_rrt30r_accuracy": 0.93779,
+    "errors_recovered_by_candidate_set": 78,
+    "errors_caught_by_improved_qgse_review": 128,
+    "mean_domain_shift_z_correct": 1.0771,
+    "mean_domain_shift_z_incorrect": 1.1529
+  },
+  "categories": {
+    "correct_predictions": {
+      "count": 2265,
+      "rate": 0.82997,
+      "examples": [
+        {
+          "filename": "RRT-29R_Img1_A80_S3_[11][35].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6998,
+          "p_defect": 0.9987,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.3601,
+          "stability_label": "unstable",
+          "domain_shift_z": 1.7404,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S3_[13][31].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.4399,
+          "p_defect": 0.998,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.5267,
+          "stability_label": "moderate",
+          "domain_shift_z": 1.1603,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S3_[13][35].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9248,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.0404,
+          "stability_label": "stable",
+          "domain_shift_z": 1.5415,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S4_[11][7].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6998,
+          "p_defect": 0.9987,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.3601,
+          "stability_label": "unstable",
+          "domain_shift_z": 1.7404,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S4_[12][4].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6676,
+          "p_defect": 0.9826,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.3778,
+          "stability_label": "unstable",
+          "domain_shift_z": 0.7739,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        }
+      ]
+    },
+    "incorrect_predictions": {
+      "count": 464,
+      "rate": 0.17003,
+      "top_confusion_pairs": [
+        {
+          "pair": "lack_of_penetration -> crack",
+          "count": 379
+        },
+        {
+          "pair": "crack -> lack_of_penetration",
+          "count": 46
+        },
+        {
+          "pair": "crack -> porosity",
+          "count": 29
+        },
+        {
+          "pair": "crack -> no_defect",
+          "count": 7
+        },
+        {
+          "pair": "porosity -> lack_of_penetration",
+          "count": 2
+        },
+        {
+          "pair": "porosity -> no_defect",
+          "count": 1
+        }
+      ],
+      "human_review_caught_count": 128,
+      "examples": [
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[10][37].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "porosity",
+          "consensus_confidence": 0.5482,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "porosity",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.5496,
+          "stability_label": "unstable",
+          "domain_shift_z": 2.447,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[11][33].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.5217,
+          "p_defect": 0.9962,
+          "candidate_set": [
+            "lack_of_penetration",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.02,
+          "stability_label": "unstable",
+          "domain_shift_z": 0.787,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[11][37].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "porosity",
+          "consensus_pred": "porosity",
+          "consensus_confidence": 0.91,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "porosity"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0041,
+          "stability_label": "moderate",
+          "domain_shift_z": 2.9764,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[12][32].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.7511,
+          "p_defect": 0.9997,
+          "candidate_set": [
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.031,
+          "stability_label": "moderate",
+          "domain_shift_z": 1.0671,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[14][39].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "porosity",
+          "consensus_pred": "porosity",
+          "consensus_confidence": 0.9181,
+          "p_defect": 0.9969,
+          "candidate_set": [
+            "porosity"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0234,
+          "stability_label": "stable",
+          "domain_shift_z": 1.4311,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        }
+      ]
+    },
+    "rrt30r_domain_shift_errors": {
+      "count": 331,
+      "human_review_caught_count": 45,
+      "candidate_set_covered_count": 30,
+      "examples": [
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[3][22].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9996,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0003,
+          "stability_label": "stable",
+          "domain_shift_z": 0.1666,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[2][46].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9995,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0004,
+          "stability_label": "stable",
+          "domain_shift_z": 0.8549,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[2][48].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9993,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0004,
+          "stability_label": "stable",
+          "domain_shift_z": 0.9992,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[3][47].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9992,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0001,
+          "stability_label": "stable",
+          "domain_shift_z": 0.858,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[4][47].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9992,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0003,
+          "stability_label": "stable",
+          "domain_shift_z": 0.6017,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        }
+      ]
+    },
+    "candidate_set_crack_lop_cases": {
+      "count": 222,
+      "candidate_set_coverage_rate": 0.96396,
+      "examples": [
+        {
+          "filename": "RRT-29R_Img1_A80_S3_[13][31].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.4399,
+          "p_defect": 0.998,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.5267,
+          "stability_label": "moderate",
+          "domain_shift_z": 1.1603,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S4_[15][6].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.5643,
+          "p_defect": 0.9963,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.2877,
+          "stability_label": "moderate",
+          "domain_shift_z": 1.7463,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[10][33].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.5012,
+          "p_defect": 0.999,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.0323,
+          "stability_label": "unstable",
+          "domain_shift_z": 0.8264,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[10][37].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "porosity",
+          "consensus_confidence": 0.5482,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "porosity",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.5496,
+          "stability_label": "unstable",
+          "domain_shift_z": 2.447,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[11][33].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.5217,
+          "p_defect": 0.9962,
+          "candidate_set": [
+            "lack_of_penetration",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.02,
+          "stability_label": "unstable",
+          "domain_shift_z": 0.787,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[9][33].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6013,
+          "p_defect": 0.9987,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.0441,
+          "stability_label": "moderate",
+          "domain_shift_z": 0.7464,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        }
+      ]
+    },
+    "high_confidence_errors": {
+      "definition": "Consensus calibrated confidence >= 0.75 while prediction != true class",
+      "count": 349,
+      "rate_of_all_errors": 0.75216,
+      "human_review_caught_count": 13,
+      "examples": [
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[3][22].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9996,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0003,
+          "stability_label": "stable",
+          "domain_shift_z": 0.1666,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[2][46].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9995,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0004,
+          "stability_label": "stable",
+          "domain_shift_z": 0.8549,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[2][48].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9993,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0004,
+          "stability_label": "stable",
+          "domain_shift_z": 0.9992,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[3][47].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9992,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0001,
+          "stability_label": "stable",
+          "domain_shift_z": 0.858,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        },
+        {
+          "filename": "RRT-30R_Img1_A80_S1_[4][47].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.9992,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0003,
+          "stability_label": "stable",
+          "domain_shift_z": 0.6017,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": false
+        }
+      ]
+    },
+    "model_disagreement": {
+      "count": 276,
+      "rate": 0.10114,
+      "error_rate_within_group": 0.30797,
+      "examples": [
+        {
+          "filename": "RRT-30R_Img4_A80_S1_[3][12].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.5,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.8973,
+          "stability_label": "moderate",
+          "domain_shift_z": 0.8798,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-22R_Img2_A80_S2_[2][8].png",
+          "source_radiograph": "RRT-22R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.506,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "lack_of_penetration",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.8705,
+          "stability_label": "stable",
+          "domain_shift_z": 1.7109,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-22R_Img2_A80_S2_[1][8].png",
+          "source_radiograph": "RRT-22R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.5037,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "lack_of_penetration",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.8601,
+          "stability_label": "stable",
+          "domain_shift_z": 1.8377,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-90R_Img3_A80_S3_[3][10].png",
+          "source_radiograph": "RRT-90R",
+          "true_class": "crack",
+          "resnet18_pred": "no_defect",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.495,
+          "p_defect": 0.5532,
+          "candidate_set": [
+            "crack",
+            "no_defect"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.8306,
+          "stability_label": "stable",
+          "domain_shift_z": 0.9043,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-42R_Img2_A80_S1_[9][10].png",
+          "source_radiograph": "RRT-42R",
+          "true_class": "crack",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.5012,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "lack_of_penetration",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.8295,
+          "stability_label": "moderate",
+          "domain_shift_z": 3.0999,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        }
+      ]
+    },
+    "unstable_predictions": {
+      "count": 145,
+      "rate": 0.05313,
+      "error_rate_within_group": 0.37241,
+      "examples": [
+        {
+          "filename": "RRT-29R_Img1_A80_S3_[11][35].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6998,
+          "p_defect": 0.9987,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.3601,
+          "stability_label": "unstable",
+          "domain_shift_z": 1.7404,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S4_[11][7].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6998,
+          "p_defect": 0.9987,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.3601,
+          "stability_label": "unstable",
+          "domain_shift_z": 1.7404,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img1_A80_S4_[12][4].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.6676,
+          "p_defect": 0.9826,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.3778,
+          "stability_label": "unstable",
+          "domain_shift_z": 0.7739,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[10][33].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.5012,
+          "p_defect": 0.999,
+          "candidate_set": [
+            "crack",
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.0323,
+          "stability_label": "unstable",
+          "domain_shift_z": 0.8264,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-29R_Img2_A80_S3_[10][37].png",
+          "source_radiograph": "RRT-29R",
+          "true_class": "crack",
+          "resnet18_pred": "porosity",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "porosity",
+          "consensus_confidence": 0.5482,
+          "p_defect": 0.9999,
+          "candidate_set": [
+            "porosity",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.5496,
+          "stability_label": "unstable",
+          "domain_shift_z": 2.447,
+          "quality_gate_passed": true,
+          "flagged_for_human_review_improved": true
+        }
+      ]
+    },
+    "low_quality_inputs": {
+      "count": 38,
+      "rate": 0.01392,
+      "error_rate_within_group": 0.26316,
+      "examples": [
+        {
+          "filename": "RRT-42R_Img2_A80_S1_[5][7].png",
+          "source_radiograph": "RRT-42R",
+          "true_class": "crack",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.5487,
+          "p_defect": 1.0,
+          "candidate_set": [
+            "lack_of_penetration",
+            "crack"
+          ],
+          "true_in_candidate_set": true,
+          "js_divergence": 0.4513,
+          "stability_label": "moderate",
+          "domain_shift_z": 2.7431,
+          "quality_gate_passed": false,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-42R_Img2_A80_S1_[7][3].png",
+          "source_radiograph": "RRT-42R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.9267,
+          "p_defect": 0.9996,
+          "candidate_set": [
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0686,
+          "stability_label": "stable",
+          "domain_shift_z": 2.0121,
+          "quality_gate_passed": false,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-42R_Img2_A80_S1_[8][1].png",
+          "source_radiograph": "RRT-42R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.8288,
+          "p_defect": 0.9716,
+          "candidate_set": [
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.1923,
+          "stability_label": "stable",
+          "domain_shift_z": 2.7306,
+          "quality_gate_passed": false,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-42R_Img2_A80_S1_[9][1].png",
+          "source_radiograph": "RRT-42R",
+          "true_class": "crack",
+          "resnet18_pred": "lack_of_penetration",
+          "efficientnetb0_pred": "lack_of_penetration",
+          "consensus_pred": "lack_of_penetration",
+          "consensus_confidence": 0.8602,
+          "p_defect": 0.9786,
+          "candidate_set": [
+            "lack_of_penetration"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.1527,
+          "stability_label": "stable",
+          "domain_shift_z": 2.7112,
+          "quality_gate_passed": false,
+          "flagged_for_human_review_improved": true
+        },
+        {
+          "filename": "RRT-30R_Img2_A80_S1_[5][69].png",
+          "source_radiograph": "RRT-30R",
+          "true_class": "lack_of_penetration",
+          "resnet18_pred": "crack",
+          "efficientnetb0_pred": "crack",
+          "consensus_pred": "crack",
+          "consensus_confidence": 0.997,
+          "p_defect": 0.9997,
+          "candidate_set": [
+            "crack"
+          ],
+          "true_in_candidate_set": false,
+          "js_divergence": 0.0012,
+          "stability_label": "stable",
+          "domain_shift_z": 1.4143,
+          "quality_gate_passed": false,
+          "flagged_for_human_review_improved": true
+        }
+      ]
+    }
+  }
+}

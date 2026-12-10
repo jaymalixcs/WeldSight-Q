@@ -122,8 +122,10 @@ export function renderConfusionMatrix(canvas, matrix, labels, title) {
   attachCanvasTooltip(canvas, hits, (h) => `True: ${h.trueCls} | Pred: ${h.predCls} -> ${h.count} (${h.pct}%)`);
 }
 
-export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin = 0, yMax = 1, xTicks = null }) {
+export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin = 0, yMax = 1, xTicks = null, xMinOverride = null, xMaxOverride = null }) {
   if (!canvas || !seriesList?.length) return;
+  const validSeries = seriesList.filter((s) => Array.isArray(s.points) && s.points.length > 0);
+  if (!validSeries.length) return;
   const ctx = canvas.getContext("2d");
   const W = (canvas.width = Math.max(480, canvas.clientWidth) * 2);
   const H = (canvas.height = 560);
@@ -136,13 +138,28 @@ export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin
   ctx.textAlign = "left";
   ctx.fillText(title, 28, 38);
 
-  const padL = 92, padR = 32, padT = 84, padB = 78;
+  const padL = 92, padR = 32, padB = 78;
+  // Pre-layout wrapping legend to compute top padding
+  ctx.font = "500 15px Inter, sans-serif";
+  let lx = padL;
+  let ly = 60;
+  const legendItems = [];
+  validSeries.forEach((s) => {
+    const itemW = ctx.measureText(s.label).width + 42;
+    if (lx + itemW > W - padR && lx > padL) {
+      lx = padL;
+      ly += 22;
+    }
+    legendItems.push({ s, lx, ly });
+    lx += itemW;
+  });
+  const padT = ly + 22;
   const pw = W - padL - padR;
   const ph = H - padT - padB;
 
-  const allX = seriesList.flatMap((s) => s.points.map((p) => p[0]));
-  const xMin = Math.min(...allX);
-  const xMax = Math.max(...allX);
+  const allX = validSeries.flatMap((s) => s.points.map((p) => p[0]));
+  const xMin = xMinOverride !== null ? xMinOverride : Math.min(...allX);
+  const xMax = xMaxOverride !== null ? xMaxOverride : Math.max(...allX);
   const sx = (x) => padL + ((x - xMin) / Math.max(1e-9, xMax - xMin)) * pw;
   const sy = (y) => padT + ph - ((y - yMin) / Math.max(1e-9, yMax - yMin)) * ph;
 
@@ -190,7 +207,7 @@ export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin
   }
 
   const hits = [];
-  seriesList.forEach((s) => {
+  validSeries.forEach((s) => {
     ctx.strokeStyle = s.color;
     ctx.lineWidth = s.dashed ? 2 : 3.5;
     ctx.setLineDash(s.dashed ? [8, 6] : []);
@@ -211,17 +228,14 @@ export function renderLinePlot(canvas, seriesList, { title, xLabel, yLabel, yMin
     }
   });
 
-  // Legend
-  let lx = padL;
-  let ly = 58;
-  seriesList.forEach((s) => {
+  // Legend (wrapped)
+  legendItems.forEach(({ s, lx: xPos, ly: yPos }) => {
     ctx.fillStyle = s.color;
-    ctx.fillRect(lx, ly - 10, 18, 8);
+    ctx.fillRect(xPos, yPos - 10, 18, 8);
     ctx.fillStyle = CHART_PALETTE.text;
-    ctx.font = "500 16px Inter, sans-serif";
+    ctx.font = "500 15px Inter, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(s.label, lx + 24, ly);
-    lx += ctx.measureText(s.label).width + 48;
+    ctx.fillText(s.label, xPos + 24, yPos);
   });
 
   attachCanvasTooltip(canvas, hits, (h) => `${h.label}: x=${Number(h.x).toFixed(3)}, y=${Number(h.y).toFixed(4)}`);

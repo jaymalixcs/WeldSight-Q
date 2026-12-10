@@ -1,0 +1,1186 @@
+{
+  "experiment": "E11 + E3: Track A vs Track B Grouped Evaluation, Cluster CIs, LORO & Calibration",
+  "execution_status": {
+    "track_a_fixed_split": "EXECUTED (15 train / 8 val / 6 test)",
+    "track_b_cv_feasibility": "EXECUTED (all 29 radiographs)",
+    "track_b_cluster_bootstrap_and_loro": "EXECUTED (6 test radiographs & 8 val radiographs)",
+    "track_b_val_loro_oof_calibration": "EXECUTED (8 validation radiograph folds)",
+    "track_b_frozen_embedding_5fold_probe": "EXECUTED",
+    "track_b_full_kaggle_t4_cnn_retraining": "SCRIPT-READY ONLY (NOT EXECUTED LOCALLY; run --mode kaggle_retrain on Kaggle T4 GPU)"
+  },
+  "cv_feasibility_29_radiographs": {
+    "total_patches": 21964,
+    "total_radiographs": 29,
+    "stratified_group_kfold_5_all29": {
+      "feasible_all_classes_present": true,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train_patches": 17125,
+          "n_val_patches": 4839,
+          "n_train_radiographs": 24,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-09R",
+            "RRT-26R",
+            "RRT-31R",
+            "RRT-42R",
+            "RRT-99R"
+          ],
+          "val_class_counts": {
+            "crack": 1052,
+            "lack_of_penetration": 1517,
+            "no_defect": 1006,
+            "porosity": 1264
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 1,
+          "n_train_patches": 17834,
+          "n_val_patches": 4130,
+          "n_train_radiographs": 23,
+          "n_val_radiographs": 6,
+          "val_radiographs": [
+            "RRT-24R",
+            "RRT-30R",
+            "RRT-39R",
+            "RRT-90R",
+            "RRT-94R",
+            "RRT-97R"
+          ],
+          "val_class_counts": {
+            "crack": 483,
+            "lack_of_penetration": 1179,
+            "no_defect": 1036,
+            "porosity": 1432
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 2,
+          "n_train_patches": 17395,
+          "n_val_patches": 4569,
+          "n_train_radiographs": 24,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-107R",
+            "RRT-13R",
+            "RRT-28R",
+            "RRT-29R",
+            "RRT-40R"
+          ],
+          "val_class_counts": {
+            "crack": 713,
+            "lack_of_penetration": 1735,
+            "no_defect": 1128,
+            "porosity": 993
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 3,
+          "n_train_patches": 17476,
+          "n_val_patches": 4488,
+          "n_train_radiographs": 23,
+          "n_val_radiographs": 6,
+          "val_radiographs": [
+            "RRT-102R",
+            "RRT-15R",
+            "RRT-20R",
+            "RRT-22R",
+            "RRT-88R",
+            "RRT-98R"
+          ],
+          "val_class_counts": {
+            "crack": 1044,
+            "lack_of_penetration": 1334,
+            "no_defect": 1222,
+            "porosity": 888
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 4,
+          "n_train_patches": 18026,
+          "n_val_patches": 3938,
+          "n_train_radiographs": 22,
+          "n_val_radiographs": 7,
+          "val_radiographs": [
+            "RRT-101R",
+            "RRT-105R",
+            "RRT-11R",
+            "RRT-12R",
+            "RRT-23R",
+            "RRT-27R",
+            "bam5"
+          ],
+          "val_class_counts": {
+            "crack": 714,
+            "lack_of_penetration": 1105,
+            "no_defect": 1008,
+            "porosity": 1111
+          },
+          "missing_classes": []
+        }
+      ]
+    },
+    "group_kfold_5_all29": {
+      "feasible_all_classes_present": false,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train_patches": 17525,
+          "n_val_patches": 4439,
+          "n_train_radiographs": 23,
+          "n_val_radiographs": 6,
+          "val_radiographs": [
+            "RRT-13R",
+            "RRT-22R",
+            "RRT-28R",
+            "RRT-29R",
+            "RRT-31R",
+            "RRT-98R"
+          ],
+          "val_class_counts": {
+            "crack": 689,
+            "lack_of_penetration": 1818,
+            "no_defect": 521,
+            "porosity": 1411
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 1,
+          "n_train_patches": 17557,
+          "n_val_patches": 4407,
+          "n_train_radiographs": 23,
+          "n_val_radiographs": 6,
+          "val_radiographs": [
+            "RRT-101R",
+            "RRT-102R",
+            "RRT-105R",
+            "RRT-40R",
+            "RRT-97R",
+            "RRT-99R"
+          ],
+          "val_class_counts": {
+            "crack": 0,
+            "lack_of_penetration": 2739,
+            "no_defect": 1222,
+            "porosity": 446
+          },
+          "missing_classes": [
+            "crack"
+          ]
+        },
+        {
+          "fold": 2,
+          "n_train_patches": 17581,
+          "n_val_patches": 4383,
+          "n_train_radiographs": 24,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-107R",
+            "RRT-15R",
+            "RRT-26R",
+            "RRT-88R",
+            "RRT-90R"
+          ],
+          "val_class_counts": {
+            "crack": 1105,
+            "lack_of_penetration": 749,
+            "no_defect": 1495,
+            "porosity": 1034
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 3,
+          "n_train_patches": 17546,
+          "n_val_patches": 4418,
+          "n_train_radiographs": 24,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-12R",
+            "RRT-20R",
+            "RRT-23R",
+            "RRT-42R",
+            "bam5"
+          ],
+          "val_class_counts": {
+            "crack": 1461,
+            "lack_of_penetration": 500,
+            "no_defect": 1122,
+            "porosity": 1335
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 4,
+          "n_train_patches": 17647,
+          "n_val_patches": 4317,
+          "n_train_radiographs": 22,
+          "n_val_radiographs": 7,
+          "val_radiographs": [
+            "RRT-09R",
+            "RRT-11R",
+            "RRT-24R",
+            "RRT-27R",
+            "RRT-30R",
+            "RRT-39R",
+            "RRT-94R"
+          ],
+          "val_class_counts": {
+            "crack": 751,
+            "lack_of_penetration": 1064,
+            "no_defect": 1040,
+            "porosity": 1462
+          },
+          "missing_classes": []
+        }
+      ]
+    },
+    "stratified_group_kfold_5_dev23": {
+      "feasible_all_classes_present": true,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train_patches": 14931,
+          "n_val_patches": 4304,
+          "n_train_radiographs": 19,
+          "n_val_radiographs": 4,
+          "val_radiographs": [
+            "RRT-107R",
+            "RRT-13R",
+            "RRT-28R",
+            "RRT-40R"
+          ],
+          "val_class_counts": {
+            "crack": 650,
+            "lack_of_penetration": 1735,
+            "no_defect": 1024,
+            "porosity": 895
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 1,
+          "n_train_patches": 15168,
+          "n_val_patches": 4067,
+          "n_train_radiographs": 18,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-09R",
+            "RRT-11R",
+            "RRT-26R",
+            "RRT-31R",
+            "RRT-99R"
+          ],
+          "val_class_counts": {
+            "crack": 877,
+            "lack_of_penetration": 1517,
+            "no_defect": 740,
+            "porosity": 933
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 2,
+          "n_train_patches": 15487,
+          "n_val_patches": 3748,
+          "n_train_radiographs": 18,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-105R",
+            "RRT-24R",
+            "RRT-39R",
+            "RRT-94R",
+            "bam5"
+          ],
+          "val_class_counts": {
+            "crack": 521,
+            "lack_of_penetration": 963,
+            "no_defect": 892,
+            "porosity": 1372
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 3,
+          "n_train_patches": 15884,
+          "n_val_patches": 3351,
+          "n_train_radiographs": 18,
+          "n_val_radiographs": 5,
+          "val_radiographs": [
+            "RRT-101R",
+            "RRT-12R",
+            "RRT-23R",
+            "RRT-27R",
+            "RRT-97R"
+          ],
+          "val_class_counts": {
+            "crack": 472,
+            "lack_of_penetration": 940,
+            "no_defect": 981,
+            "porosity": 958
+          },
+          "missing_classes": []
+        },
+        {
+          "fold": 4,
+          "n_train_patches": 15470,
+          "n_val_patches": 3765,
+          "n_train_radiographs": 19,
+          "n_val_radiographs": 4,
+          "val_radiographs": [
+            "RRT-102R",
+            "RRT-15R",
+            "RRT-20R",
+            "RRT-88R"
+          ],
+          "val_class_counts": {
+            "crack": 1044,
+            "lack_of_penetration": 1106,
+            "no_defect": 1222,
+            "porosity": 393
+          },
+          "missing_classes": []
+        }
+      ]
+    }
+  },
+  "track_a_vs_cluster_bootstrap_ci": {
+    "resnet18": {
+      "point_accuracy": 0.79993,
+      "n_patches": 2729,
+      "n_clusters": 6,
+      "n_bootstrap": 5000,
+      "patch_ci95": [
+        0.78526,
+        0.81495
+      ],
+      "patch_std": 0.00762,
+      "cluster_ci95": [
+        0.58161,
+        0.94774
+      ],
+      "cluster_std": 0.10111,
+      "ci_width_ratio": 12.33
+    },
+    "efficientnetb0": {
+      "point_accuracy": 0.81861,
+      "n_patches": 2729,
+      "n_clusters": 6,
+      "n_bootstrap": 5000,
+      "patch_ci95": [
+        0.80396,
+        0.83327
+      ],
+      "patch_std": 0.00745,
+      "cluster_ci95": [
+        0.6453,
+        0.93597
+      ],
+      "cluster_std": 0.08053,
+      "ci_width_ratio": 9.92
+    },
+    "dual_consensus": {
+      "point_accuracy": 0.82997,
+      "n_patches": 2729,
+      "n_clusters": 6,
+      "n_bootstrap": 5000,
+      "patch_ci95": [
+        0.81532,
+        0.84353
+      ],
+      "patch_std": 0.00714,
+      "cluster_ci95": [
+        0.63062,
+        0.95493
+      ],
+      "cluster_std": 0.09497,
+      "ci_width_ratio": 11.49
+    }
+  },
+  "loro_sensitivity_test_6_radiographs": [
+    {
+      "dropped_radiograph": "RRT-22R",
+      "n_dropped": 566,
+      "n_remaining": 2163,
+      "resnet18_acc": 0.76838,
+      "efficientnetb0_acc": 0.80906,
+      "dual_consensus_acc": 0.80767,
+      "dual_consensus_macro_f1": 0.7043,
+      "delta_dual_acc": -0.0223,
+      "delta_dual_macro_f1": -0.07245
+    },
+    {
+      "dropped_radiograph": "RRT-29R",
+      "n_dropped": 265,
+      "n_remaining": 2464,
+      "resnet18_acc": 0.80032,
+      "efficientnetb0_acc": 0.80804,
+      "dual_consensus_acc": 0.82346,
+      "dual_consensus_macro_f1": 0.77716,
+      "delta_dual_acc": -0.00651,
+      "delta_dual_macro_f1": 0.00041
+    },
+    {
+      "dropped_radiograph": "RRT-30R",
+      "n_dropped": 591,
+      "n_remaining": 2138,
+      "resnet18_acc": 0.91066,
+      "efficientnetb0_acc": 0.91113,
+      "dual_consensus_acc": 0.93779,
+      "dual_consensus_macro_f1": 0.90307,
+      "delta_dual_acc": 0.10782,
+      "delta_dual_macro_f1": 0.12632
+    },
+    {
+      "dropped_radiograph": "RRT-42R",
+      "n_dropped": 776,
+      "n_remaining": 1953,
+      "resnet18_acc": 0.73118,
+      "efficientnetb0_acc": 0.77983,
+      "dual_consensus_acc": 0.77573,
+      "dual_consensus_macro_f1": 0.74812,
+      "delta_dual_acc": -0.05424,
+      "delta_dual_macro_f1": -0.02863
+    },
+    {
+      "dropped_radiograph": "RRT-90R",
+      "n_dropped": 374,
+      "n_remaining": 2355,
+      "resnet18_acc": 0.7983,
+      "efficientnetb0_acc": 0.79873,
+      "dual_consensus_acc": 0.81571,
+      "dual_consensus_macro_f1": 0.74491,
+      "delta_dual_acc": -0.01426,
+      "delta_dual_macro_f1": -0.03184
+    },
+    {
+      "dropped_radiograph": "RRT-98R",
+      "n_dropped": 157,
+      "n_remaining": 2572,
+      "resnet18_acc": 0.78771,
+      "efficientnetb0_acc": 0.80754,
+      "dual_consensus_acc": 0.8196,
+      "dual_consensus_macro_f1": 0.7762,
+      "delta_dual_acc": -0.01037,
+      "delta_dual_macro_f1": -0.00055
+    }
+  ],
+  "loro_sensitivity_val_8_radiographs": [
+    {
+      "dropped_radiograph": "RRT-101R",
+      "n_dropped": 461,
+      "n_remaining": 3111,
+      "dual_consensus_acc": 0.98136,
+      "dual_consensus_macro_f1": 0.97974
+    },
+    {
+      "dropped_radiograph": "RRT-102R",
+      "n_dropped": 903,
+      "n_remaining": 2669,
+      "dual_consensus_acc": 0.97902,
+      "dual_consensus_macro_f1": 0.97895
+    },
+    {
+      "dropped_radiograph": "RRT-105R",
+      "n_dropped": 235,
+      "n_remaining": 3337,
+      "dual_consensus_acc": 0.98442,
+      "dual_consensus_macro_f1": 0.98247
+    },
+    {
+      "dropped_radiograph": "RRT-23R",
+      "n_dropped": 440,
+      "n_remaining": 3132,
+      "dual_consensus_acc": 0.98148,
+      "dual_consensus_macro_f1": 0.97966
+    },
+    {
+      "dropped_radiograph": "RRT-24R",
+      "n_dropped": 295,
+      "n_remaining": 3277,
+      "dual_consensus_acc": 0.98291,
+      "dual_consensus_macro_f1": 0.96883
+    },
+    {
+      "dropped_radiograph": "RRT-31R",
+      "n_dropped": 660,
+      "n_remaining": 2912,
+      "dual_consensus_acc": 0.9794,
+      "dual_consensus_macro_f1": 0.97838
+    },
+    {
+      "dropped_radiograph": "RRT-97R",
+      "n_dropped": 115,
+      "n_remaining": 3457,
+      "dual_consensus_acc": 0.98351,
+      "dual_consensus_macro_f1": 0.98115
+    },
+    {
+      "dropped_radiograph": "bam5",
+      "n_dropped": 463,
+      "n_remaining": 3109,
+      "dual_consensus_acc": 0.9926,
+      "dual_consensus_macro_f1": 0.99005
+    }
+  ],
+  "calibration_track_a_and_ensemble": {
+    "temperatures_fitted_on_val": {
+      "T_resnet18": 1.863939,
+      "T_efficientnetb0": 1.67449,
+      "T_ensemble_prob_power": 0.83796,
+      "T_ensemble_mean_logit": 0.99896
+    },
+    "models": {
+      "resnet18_uncalibrated": {
+        "val": {
+          "ece": 0.01164,
+          "brier_score": 0.035405,
+          "nll": 0.09143,
+          "accuracy": 0.978723,
+          "mean_confidence": 0.989738
+        },
+        "test": {
+          "ece": 0.172442,
+          "brier_score": 0.359319,
+          "nll": 1.521655,
+          "accuracy": 0.799927,
+          "mean_confidence": 0.971921
+        }
+      },
+      "resnet18_calibrated": {
+        "val": {
+          "ece": 0.005665,
+          "brier_score": 0.034817,
+          "nll": 0.070442,
+          "accuracy": 0.978723,
+          "mean_confidence": 0.976612
+        },
+        "test": {
+          "ece": 0.145647,
+          "brier_score": 0.333542,
+          "nll": 0.865053,
+          "accuracy": 0.799927,
+          "mean_confidence": 0.945574
+        }
+      },
+      "efficientnetb0_uncalibrated": {
+        "val": {
+          "ece": 0.016049,
+          "brier_score": 0.044257,
+          "nll": 0.114108,
+          "accuracy": 0.973124,
+          "mean_confidence": 0.988895
+        },
+        "test": {
+          "ece": 0.149306,
+          "brier_score": 0.321536,
+          "nll": 1.017006,
+          "accuracy": 0.818615,
+          "mean_confidence": 0.967921
+        }
+      },
+      "efficientnetb0_calibrated": {
+        "val": {
+          "ece": 0.005216,
+          "brier_score": 0.041918,
+          "nll": 0.091526,
+          "accuracy": 0.973124,
+          "mean_confidence": 0.973202
+        },
+        "test": {
+          "ece": 0.126662,
+          "brier_score": 0.302154,
+          "nll": 0.65083,
+          "accuracy": 0.818615,
+          "mean_confidence": 0.944713
+        }
+      },
+      "ensemble_uncalibrated_mean": {
+        "val": {
+          "ece": 0.011451,
+          "brier_score": 0.03167,
+          "nll": 0.077607,
+          "accuracy": 0.982923,
+          "mean_confidence": 0.982962
+        },
+        "test": {
+          "ece": 0.130486,
+          "brier_score": 0.308712,
+          "nll": 0.980904,
+          "accuracy": 0.829241,
+          "mean_confidence": 0.942874
+        }
+      },
+      "ensemble_mean_of_calibrated": {
+        "val": {
+          "ece": 0.012566,
+          "brier_score": 0.03145,
+          "nll": 0.068954,
+          "accuracy": 0.983203,
+          "mean_confidence": 0.970703
+        },
+        "test": {
+          "ece": 0.114418,
+          "brier_score": 0.293555,
+          "nll": 0.644926,
+          "accuracy": 0.829974,
+          "mean_confidence": 0.92633
+        }
+      },
+      "ensemble_independently_calibrated_prob": {
+        "val": {
+          "ece": 0.007147,
+          "brier_score": 0.030272,
+          "nll": 0.066708,
+          "accuracy": 0.983203,
+          "mean_confidence": 0.978449
+        },
+        "test": {
+          "ece": 0.118485,
+          "brier_score": 0.298151,
+          "nll": 0.737572,
+          "accuracy": 0.829974,
+          "mean_confidence": 0.937954
+        }
+      },
+      "ensemble_independently_calibrated_logit": {
+        "val": {
+          "ece": 0.005257,
+          "brier_score": 0.028051,
+          "nll": 0.060869,
+          "accuracy": 0.982643,
+          "mean_confidence": 0.982071
+        },
+        "test": {
+          "ece": 0.122323,
+          "brier_score": 0.294325,
+          "nll": 0.7028,
+          "accuracy": 0.829241,
+          "mean_confidence": 0.950441
+        }
+      }
+    }
+  },
+  "calibration_track_b_val_loro_oof": {
+    "n_val": 3572,
+    "n_radiograph_folds": 8,
+    "fold_temperatures": [
+      {
+        "held_out_radiograph": "RRT-101R",
+        "n": 461,
+        "T_rn": 1.877973,
+        "T_eff": 1.714883,
+        "T_ens": 0.845782
+      },
+      {
+        "held_out_radiograph": "RRT-102R",
+        "n": 903,
+        "T_rn": 2.020493,
+        "T_eff": 1.725419,
+        "T_ens": 0.852646
+      },
+      {
+        "held_out_radiograph": "RRT-105R",
+        "n": 235,
+        "T_rn": 1.850997,
+        "T_eff": 1.675936,
+        "T_ens": 0.841991
+      },
+      {
+        "held_out_radiograph": "RRT-23R",
+        "n": 440,
+        "T_rn": 1.901033,
+        "T_eff": 1.700165,
+        "T_ens": 0.851123
+      },
+      {
+        "held_out_radiograph": "RRT-24R",
+        "n": 295,
+        "T_rn": 1.966983,
+        "T_eff": 1.762723,
+        "T_ens": 0.848405
+      },
+      {
+        "held_out_radiograph": "RRT-31R",
+        "n": 660,
+        "T_rn": 1.887527,
+        "T_eff": 1.704747,
+        "T_ens": 0.833769
+      },
+      {
+        "held_out_radiograph": "RRT-97R",
+        "n": 115,
+        "T_rn": 1.868868,
+        "T_eff": 1.671192,
+        "T_ens": 0.841179
+      },
+      {
+        "held_out_radiograph": "bam5",
+        "n": 463,
+        "T_rn": 1.34492,
+        "T_eff": 1.36521,
+        "T_ens": 0.666015
+      }
+    ],
+    "oof_metrics": {
+      "resnet18_uncalibrated": {
+        "ece": 0.01164,
+        "brier_score": 0.035405,
+        "nll": 0.09143,
+        "accuracy": 0.978723,
+        "mean_confidence": 0.989738
+      },
+      "resnet18_oof_calibrated": {
+        "ece": 0.008153,
+        "brier_score": 0.036204,
+        "nll": 0.080633,
+        "accuracy": 0.978723,
+        "mean_confidence": 0.977947
+      },
+      "efficientnetb0_uncalibrated": {
+        "ece": 0.016049,
+        "brier_score": 0.044257,
+        "nll": 0.114108,
+        "accuracy": 0.973124,
+        "mean_confidence": 0.988895
+      },
+      "efficientnetb0_oof_calibrated": {
+        "ece": 0.003472,
+        "brier_score": 0.04232,
+        "nll": 0.098717,
+        "accuracy": 0.973124,
+        "mean_confidence": 0.973704
+      },
+      "ensemble_uncalibrated_mean": {
+        "ece": 0.011451,
+        "brier_score": 0.03167,
+        "nll": 0.077607,
+        "accuracy": 0.982923,
+        "mean_confidence": 0.982962
+      },
+      "ensemble_mean_of_oof_calibrated": {
+        "ece": 0.011609,
+        "brier_score": 0.032065,
+        "nll": 0.075792,
+        "accuracy": 0.982923,
+        "mean_confidence": 0.971358
+      },
+      "ensemble_independently_oof_calibrated": {
+        "ece": 0.00862,
+        "brier_score": 0.031091,
+        "nll": 0.084982,
+        "accuracy": 0.982923,
+        "mean_confidence": 0.979743
+      }
+    }
+  },
+  "track_b_5fold_frozen_probe_diagnostic": {
+    "note": "DIAGNOSTIC ONLY (Track B Frozen-Embedding Linear Probe): Fits PCA(128) + L2-regularized multinomial logistic probes on frozen ResNet18 (512-d) and EfficientNetB0 (1280-d) features across 5-fold StratifiedGroupKFold over all 29 radiographs. Full end-to-end CNN fold retraining requires Kaggle T4 GPU (--mode kaggle_retrain).",
+    "caveat": "Frozen backbones were originally trained on the official 15-radiograph training split, so cross-radiograph probe generalization is optimistic for original train radiographs and realistic mainly for inspecting group variance.",
+    "fold_results": [
+      {
+        "fold": 0,
+        "n_val": 4839,
+        "val_radiographs": [
+          "RRT-09R",
+          "RRT-26R",
+          "RRT-31R",
+          "RRT-42R",
+          "RRT-99R"
+        ],
+        "T_rn": 5.323518,
+        "T_eff": 3.122579,
+        "T_ens": 0.318414,
+        "resnet_probe_acc": 0.99297,
+        "effnet_probe_acc": 0.97685,
+        "dual_probe_acc": 0.98429,
+        "dual_probe_macro_f1": 0.98427
+      },
+      {
+        "fold": 1,
+        "n_val": 4130,
+        "val_radiographs": [
+          "RRT-24R",
+          "RRT-30R",
+          "RRT-39R",
+          "RRT-90R",
+          "RRT-94R",
+          "RRT-97R"
+        ],
+        "T_rn": 9.999994,
+        "T_eff": 2.32035,
+        "T_ens": 0.643999,
+        "resnet_probe_acc": 0.8891,
+        "effnet_probe_acc": 0.90702,
+        "dual_probe_acc": 0.9109,
+        "dual_probe_macro_f1": 0.87953
+      },
+      {
+        "fold": 2,
+        "n_val": 4569,
+        "val_radiographs": [
+          "RRT-107R",
+          "RRT-13R",
+          "RRT-28R",
+          "RRT-29R",
+          "RRT-40R"
+        ],
+        "T_rn": 1.352048,
+        "T_eff": 2.236444,
+        "T_ens": 0.403794,
+        "resnet_probe_acc": 0.69249,
+        "effnet_probe_acc": 0.96126,
+        "dual_probe_acc": 0.87371,
+        "dual_probe_macro_f1": 0.87591
+      },
+      {
+        "fold": 3,
+        "n_val": 4488,
+        "val_radiographs": [
+          "RRT-102R",
+          "RRT-15R",
+          "RRT-20R",
+          "RRT-22R",
+          "RRT-88R",
+          "RRT-98R"
+        ],
+        "T_rn": 7.240721,
+        "T_eff": 3.99159,
+        "T_ens": 0.611657,
+        "resnet_probe_acc": 0.97259,
+        "effnet_probe_acc": 0.94563,
+        "dual_probe_acc": 0.95833,
+        "dual_probe_macro_f1": 0.95921
+      },
+      {
+        "fold": 4,
+        "n_val": 3938,
+        "val_radiographs": [
+          "RRT-101R",
+          "RRT-105R",
+          "RRT-11R",
+          "RRT-12R",
+          "RRT-23R",
+          "RRT-27R",
+          "bam5"
+        ],
+        "T_rn": 2.125459,
+        "T_eff": 2.473019,
+        "T_ens": 0.787342,
+        "resnet_probe_acc": 0.95556,
+        "effnet_probe_acc": 0.97334,
+        "dual_probe_acc": 0.97969,
+        "dual_probe_macro_f1": 0.97658
+      }
+    ],
+    "oof_summary": {
+      "resnet_probe": {
+        "n": 21964,
+        "accuracy": 0.90006,
+        "balanced_accuracy": 0.90857,
+        "macro_precision": 0.89757,
+        "macro_recall": 0.90857,
+        "macro_f1": 0.89668,
+        "confusion_matrix": [
+          [
+            3574,
+            362,
+            30,
+            40
+          ],
+          [
+            1710,
+            5147,
+            3,
+            10
+          ],
+          [
+            0,
+            0,
+            5396,
+            4
+          ],
+          [
+            31,
+            2,
+            3,
+            5652
+          ]
+        ]
+      },
+      "effnet_probe": {
+        "n": 21964,
+        "accuracy": 0.95347,
+        "balanced_accuracy": 0.9516,
+        "macro_precision": 0.94821,
+        "macro_recall": 0.9516,
+        "macro_f1": 0.94977,
+        "confusion_matrix": [
+          [
+            3598,
+            348,
+            9,
+            51
+          ],
+          [
+            522,
+            6332,
+            5,
+            11
+          ],
+          [
+            0,
+            0,
+            5393,
+            7
+          ],
+          [
+            57,
+            11,
+            1,
+            5619
+          ]
+        ]
+      },
+      "dual_probe": {
+        "n": 21964,
+        "accuracy": 0.94136,
+        "balanced_accuracy": 0.94409,
+        "macro_precision": 0.93481,
+        "macro_recall": 0.94409,
+        "macro_f1": 0.93789,
+        "confusion_matrix": [
+          [
+            3666,
+            292,
+            7,
+            41
+          ],
+          [
+            916,
+            5948,
+            3,
+            3
+          ],
+          [
+            0,
+            0,
+            5399,
+            1
+          ],
+          [
+            23,
+            1,
+            1,
+            5663
+          ]
+        ]
+      },
+      "fold_acc_mean_std": {
+        "resnet": [
+          0.90054,
+          0.10971
+        ],
+        "effnet": [
+          0.95282,
+          0.02537
+        ],
+        "dual": [
+          0.94138,
+          0.04267
+        ]
+      }
+    },
+    "oof_calibration": {
+      "resnet_probe_uncalibrated": {
+        "ece": 0.082715,
+        "brier_score": 0.181218,
+        "nll": 0.880334,
+        "accuracy": 0.900064
+      },
+      "resnet_probe_calibrated": {
+        "ece": 0.167926,
+        "brier_score": 0.227668,
+        "nll": 0.772081,
+        "accuracy": 0.900064
+      },
+      "effnet_probe_uncalibrated": {
+        "ece": 0.037872,
+        "brier_score": 0.08266,
+        "nll": 0.343018,
+        "accuracy": 0.953469
+      },
+      "effnet_probe_calibrated": {
+        "ece": 0.011062,
+        "brier_score": 0.075227,
+        "nll": 0.171271,
+        "accuracy": 0.953469
+      },
+      "ensemble_mean_of_calibrated": {
+        "ece": 0.073226,
+        "brier_score": 0.102249,
+        "nll": 0.2103,
+        "accuracy": 0.941359
+      },
+      "ensemble_independently_calibrated": {
+        "ece": 0.009882,
+        "brier_score": 0.090132,
+        "nll": 0.175914,
+        "accuracy": 0.941359
+      }
+    },
+    "per_radiograph_oof": [
+      {
+        "source_radiograph": "RRT-09R",
+        "n_patches": 5,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-101R",
+        "n_patches": 461,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-102R",
+        "n_patches": 903,
+        "dual_probe_accuracy": 0.98007
+      },
+      {
+        "source_radiograph": "RRT-105R",
+        "n_patches": 235,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-107R",
+        "n_patches": 529,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-11R",
+        "n_patches": 4,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-12R",
+        "n_patches": 1668,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-13R",
+        "n_patches": 1852,
+        "dual_probe_accuracy": 0.71328
+      },
+      {
+        "source_radiograph": "RRT-15R",
+        "n_patches": 733,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-20R",
+        "n_patches": 1071,
+        "dual_probe_accuracy": 0.9141
+      },
+      {
+        "source_radiograph": "RRT-22R",
+        "n_patches": 566,
+        "dual_probe_accuracy": 0.90989
+      },
+      {
+        "source_radiograph": "RRT-23R",
+        "n_patches": 440,
+        "dual_probe_accuracy": 0.99545
+      },
+      {
+        "source_radiograph": "RRT-24R",
+        "n_patches": 295,
+        "dual_probe_accuracy": 0.89492
+      },
+      {
+        "source_radiograph": "RRT-26R",
+        "n_patches": 1689,
+        "dual_probe_accuracy": 0.99408
+      },
+      {
+        "source_radiograph": "RRT-27R",
+        "n_patches": 667,
+        "dual_probe_accuracy": 0.9985
+      },
+      {
+        "source_radiograph": "RRT-28R",
+        "n_patches": 939,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-29R",
+        "n_patches": 265,
+        "dual_probe_accuracy": 0.90189
+      },
+      {
+        "source_radiograph": "RRT-30R",
+        "n_patches": 591,
+        "dual_probe_accuracy": 0.52284
+      },
+      {
+        "source_radiograph": "RRT-31R",
+        "n_patches": 660,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-39R",
+        "n_patches": 1634,
+        "dual_probe_accuracy": 0.99939
+      },
+      {
+        "source_radiograph": "RRT-40R",
+        "n_patches": 984,
+        "dual_probe_accuracy": 0.97967
+      },
+      {
+        "source_radiograph": "RRT-42R",
+        "n_patches": 776,
+        "dual_probe_accuracy": 0.91495
+      },
+      {
+        "source_radiograph": "RRT-88R",
+        "n_patches": 1058,
+        "dual_probe_accuracy": 0.97543
+      },
+      {
+        "source_radiograph": "RRT-90R",
+        "n_patches": 374,
+        "dual_probe_accuracy": 0.8877
+      },
+      {
+        "source_radiograph": "RRT-94R",
+        "n_patches": 1121,
+        "dual_probe_accuracy": 0.99108
+      },
+      {
+        "source_radiograph": "RRT-97R",
+        "n_patches": 115,
+        "dual_probe_accuracy": 0.98261
+      },
+      {
+        "source_radiograph": "RRT-98R",
+        "n_patches": 157,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "RRT-99R",
+        "n_patches": 1709,
+        "dual_probe_accuracy": 1.0
+      },
+      {
+        "source_radiograph": "bam5",
+        "n_patches": 463,
+        "dual_probe_accuracy": 0.83369
+      }
+    ]
+  }
+}

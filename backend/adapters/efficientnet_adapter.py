@@ -15,6 +15,17 @@ from backend.adapters.resnet18_adapter import CANONICAL_CLASSES, ClassifierOutpu
 from backend.preprocessing.pipelines import IngestedRadiograph, preprocess_for_efficientnet
 
 
+def _configure_tf_memory_growth(tf_mod: Any) -> str:
+    """Enable GPU memory growth before allocating TF tensors when GPUs are present."""
+    gpus = tf_mod.config.list_physical_devices("GPU")
+    for gpu in gpus:
+        try:
+            tf_mod.config.experimental.set_memory_growth(gpu, True)
+        except Exception:
+            pass
+    return f"gpu:{len(gpus)}" if gpus else "cpu"
+
+
 class EfficientNetAdapter:
     """
     Adapter for the pretrained Keras EfficientNetB0 classifier (classifier_efficientnetb0_v1.keras).
@@ -23,7 +34,7 @@ class EfficientNetAdapter:
       - Input shape: (B, 227, 227, 1) float32 grayscale in [0.0, 255.0]
       - Output shape: (B, 4) softmax probabilities in canonical order:
         ['crack', 'lack_of_penetration', 'no_defect', 'porosity']
-      - Extracts exact pre-softmax logits from GAP + Dense kernel/bias for temperature scaling.
+      - Extracts exact pre-softmax logits and 1280-d GAP embeddings for temperature scaling & shift analysis.
     """
 
     def __init__(
@@ -48,7 +59,7 @@ class EfficientNetAdapter:
         self.load_error: str | None = None
 
     def load(self) -> None:
-        """Load Keras model and build logit/Grad-CAM sub-models without modifying weights."""
+        """Load Keras model and build logit/embedding/Grad-CAM sub-models without modifying weights."""
         try:
             if not self.checkpoint_path.exists():
                 raise FileNotFoundError(f"EfficientNetB0 artifact not found: {self.checkpoint_path}")
@@ -67,14 +78,13 @@ class EfficientNetAdapter:
             import tensorflow as tf
             import keras
 
-            gpus = tf.config.list_physical_devices("GPU")
-            self.device_str = f"gpu:{len(gpus)}" if gpus else "cpu"
+            self.device_str = _configure_tf_memory_growth(tf)
 
             model = keras.models.load_model(str(self.checkpoint_path), compile=False)
             pred_layer = model.get_layer("predictions")
             w, b = pred_layer.get_weights()
 
-            # Build single-pass probe that returns (top_activation, pre_softmax_logits, probabilities)
+            # Build single-pass probe that returns (pre_softmax_logits, probabilities, gap_1280)
             rgb_layer = model.get_layer("grayscale_to_rgb")
             eff_sub = model.get_layer("efficientnetb0")
             gap_layer = model.get_layer("gap")
@@ -87,7 +97,7 @@ class EfficientNetAdapter:
 
             inp = keras.Input(shape=(self.image_size, self.image_size, 1), name="probe_input")
             rgb = rgb_layer(inp)
-            conv_out, eff_out = eff_probe(rgb, training=False)
+            conv_out, _eff_out = eff_probe(rgb, training=False)
             gap = gap_layer(conv_out)
             logits = keras.layers.Lambda(
                 lambda z: tf.matmul(z, tf.constant(w, dtype=tf.float32)) + tf.constant(b, dtype=tf.float32),
@@ -96,7 +106,9 @@ class EfficientNetAdapter:
             probs = keras.layers.Activation("softmax", name="probs_check")(logits)
 
             self.model = model
-            self.logit_probe = keras.Model(inputs=inp, outputs=[logits, probs], name="eff_logits_model")
+            self.logit_probe = keras.Model(
+                inputs=inp, outputs=[logits, probs, gap], name="eff_logits_model"
+            )
             self.gradcam_probe = eff_probe
             self._infer_fn = tf.function(
                 lambda xb: self.logit_probe(xb, training=False),
@@ -118,17 +130,20 @@ class EfficientNetAdapter:
     def release_memory(self) -> None:
         gc.collect()
 
-    def predict(self, radiograph: IngestedRadiograph | Any) -> ClassifierOutput:
-        """Run single-image inference and return probabilities + pre-softmax logits."""
+    def predict_with_embedding(
+        self, radiograph: IngestedRadiograph | Any
+    ) -> tuple[ClassifierOutput, np.ndarray]:
+        """Run single-image inference and return (ClassifierOutput, 1280-d GAP embedding)."""
         self.ensure_loaded()
-        assert self.logit_probe is not None
+        assert self.logit_probe is not None and self._infer_fn is not None
         import tensorflow as tf
 
         t0 = time.perf_counter()
         arr = preprocess_for_efficientnet(radiograph, image_size=self.image_size)
-        logits_t, probs_t = self._infer_fn(tf.convert_to_tensor(arr, dtype=tf.float32))
+        logits_t, probs_t, gap_t = self._infer_fn(tf.convert_to_tensor(arr, dtype=tf.float32))
         logits_np = logits_t.numpy()
         probs_np = probs_t.numpy()
+        emb_np = gap_t.numpy()[0].astype(np.float64)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
         logits_1d = logits_np[0].astype(np.float64)
@@ -136,7 +151,7 @@ class EfficientNetAdapter:
         pred_idx = int(np.argmax(probs_1d))
         self.release_memory()
 
-        return ClassifierOutput(
+        out = ClassifierOutput(
             model_name="EfficientNetB0",
             framework="TensorFlow/Keras",
             model_version=self.model_version,
@@ -148,6 +163,12 @@ class EfficientNetAdapter:
             logits=[float(x) for x in logits_1d],
             inference_time_ms=round(elapsed_ms, 2),
         )
+        return out, emb_np
+
+    def predict(self, radiograph: IngestedRadiograph | Any) -> ClassifierOutput:
+        """Run single-image inference and return probabilities + pre-softmax logits."""
+        out, _ = self.predict_with_embedding(radiograph)
+        return out
 
     def predict_batch(self, batch_arr: np.ndarray, batch_size: int = 16) -> tuple[np.ndarray, np.ndarray]:
         """Run batch inference on (N, 227, 227, 1) float32 [0,255] array. Returns (logits, probs)."""
@@ -160,13 +181,27 @@ class EfficientNetAdapter:
         n = len(batch_arr)
         for start in range(0, n, batch_size):
             xb = tf.convert_to_tensor(batch_arr[start : start + batch_size], dtype=tf.float32)
-            l_t, p_t = self._infer_fn(xb)
+            l_t, p_t, _ = self._infer_fn(xb)
             logits_chunks.append(l_t.numpy())
             probs_chunks.append(p_t.numpy())
         return (
             np.concatenate(logits_chunks, axis=0).astype(np.float64),
             np.concatenate(probs_chunks, axis=0).astype(np.float64),
         )
+
+    def extract_embeddings_batch(self, batch_arr: np.ndarray, batch_size: int = 16) -> np.ndarray:
+        """Extract 1280-d GAP embeddings on (N, 227, 227, 1) float32 [0,255] array."""
+        self.ensure_loaded()
+        assert self._infer_fn is not None
+        import tensorflow as tf
+
+        emb_chunks = []
+        n = len(batch_arr)
+        for start in range(0, n, batch_size):
+            xb = tf.convert_to_tensor(batch_arr[start : start + batch_size], dtype=tf.float32)
+            _, _, g_t = self._infer_fn(xb)
+            emb_chunks.append(g_t.numpy())
+        return np.concatenate(emb_chunks, axis=0).astype(np.float64)
 
     def status(self) -> Dict[str, Any]:
         return {
@@ -178,6 +213,7 @@ class EfficientNetAdapter:
             "device": self.device_str,
             "input_shape": [None, self.image_size, self.image_size, 1],
             "output_shape": [None, len(self.class_names)],
+            "embedding_dim": 1280,
             "class_names": self.class_names,
             "error": self.load_error,
         }

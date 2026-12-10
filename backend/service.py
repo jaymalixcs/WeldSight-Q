@@ -21,54 +21,56 @@ import tensorflow as _tf  # noqa: F401
 try:
     _tf.config.threading.set_intra_op_parallelism_threads(2)
     _tf.config.threading.set_inter_op_parallelism_threads(1)
+    for _gpu in _tf.config.list_physical_devices("GPU"):
+        _tf.config.experimental.set_memory_growth(_gpu, True)
 except Exception:
     pass
 
-from backend.adapters.efficientnet_adapter import EfficientNetAdapter
-from backend.adapters.resnet18_adapter import CANONICAL_CLASSES, ResNet18Adapter
-from backend.adapters.unet_adapter import SegmentationOutput, UNetSegmentationAdapter
+from backend.adapters.registry import ModelRegistry
+from backend.adapters.resnet18_adapter import CANONICAL_CLASSES
+from backend.adapters.unet_adapter import SegmentationOutput
 from backend.calibration.manager import CalibrationManager
 from backend.config import load_config, resolve_project_path
 from backend.database.repository import InspectionRepository
 from backend.decision_engine.disagreement import ModelDisagreementAnalyzer
+from backend.decision_engine.domain_shift import DomainShiftAnalyzer
 from backend.decision_engine.qgse import SelectiveDecisionEngine
+from backend.decision_engine.stability import PerturbationStabilityAnalyzer, StabilityResult
 from backend.explainability.gradcam import GradCAMExplainer
-from backend.preprocessing.pipelines import ingest_image_bytes
+from backend.logging_config import configure_logging
+from backend.preprocessing.pipelines import PATCH_CONTRACT_NOTICE, ingest_image_bytes
 from backend.quality.analyzer import ImageQualityAnalyzer
 from backend.reporting.report_service import InspectionReportService
 
+logger = configure_logging("weldsight_q.service")
+
 
 class WeldSightService:
-    """Coordinates ingestion, quality analysis, sequential 3-model inference, Grad-CAM, QGSE, and persistence."""
+    """Coordinates ingestion, quality analysis, sequential 3-model inference, stability, domain shift, Grad-CAM, QGSE, and persistence."""
 
     def __init__(self, config_path: Path | str | None = None):
         self.cfg = load_config(config_path)
+        self.patch_contract = str(self.cfg.get("patch_contract", PATCH_CONTRACT_NOTICE))
 
-        m_cfg = self.cfg["models"]
-        self.resnet = ResNet18Adapter(
-            checkpoint_path=resolve_project_path(m_cfg["resnet18"]["checkpoint_path"]),
-            model_version=m_cfg["resnet18"]["version"],
-        )
-        self.effnet = EfficientNetAdapter(
-            checkpoint_path=resolve_project_path(m_cfg["efficientnetb0"]["checkpoint_path"]),
-            model_version=m_cfg["efficientnetb0"]["version"],
-            image_size=int(m_cfg["efficientnetb0"]["input_size"][0]),
-        )
-        self.unet = UNetSegmentationAdapter(
-            checkpoint_path=resolve_project_path(m_cfg["unet"]["checkpoint_path"]),
-            model_version=m_cfg["unet"]["version"],
-            image_size=int(m_cfg["unet"]["input_size"][0]),
-            mask_threshold=float(m_cfg["unet"].get("mask_threshold", 0.5)),
-        )
+        self.registry = ModelRegistry(self.cfg)
+        self.resnet = self.registry.resnet
+        self.effnet = self.registry.effnet
+        self.unet = self.registry.unet
 
         self.quality_analyzer = ImageQualityAnalyzer(self.cfg.get("quality_thresholds", {}))
-        cal_cfg = self.cfg.get("calibration", {})
-        self.calibration = CalibrationManager(
-            resnet18_temperature=float(cal_cfg.get("resnet18_temperature", 1.0)),
-            efficientnetb0_temperature=float(cal_cfg.get("efficientnetb0_temperature", 1.0)),
-            calibrated=bool(cal_cfg.get("calibrated", False)),
-        )
+        self.calibration = CalibrationManager.from_config(self.cfg.get("calibration", {}))
         self.disagreement_analyzer = ModelDisagreementAnalyzer()
+        stab_cfg = self.cfg.get("stability", {})
+        self.stability_analyzer = PerturbationStabilityAnalyzer(
+            max_flip_rate=float(stab_cfg.get("max_flip_rate", 0.25)),
+            max_mean_jsd=float(stab_cfg.get("max_mean_jsd", 0.06)),
+        )
+        ds_cfg = self.cfg.get("domain_shift", {})
+        ds_ref = ds_cfg.get("reference_stats_path")
+        self.domain_shift_analyzer = DomainShiftAnalyzer(
+            reference_stats_path=resolve_project_path(ds_ref) if ds_ref else None,
+            cfg=ds_cfg,
+        )
         self.decision_engine = SelectiveDecisionEngine(self.cfg.get("qgse", {}))
         self.gradcam = GradCAMExplainer()
 
@@ -80,28 +82,18 @@ class WeldSightService:
 
     def warmup_models(self) -> Dict[str, Any]:
         """Load all three core models sequentially and report availability."""
-        for adapter in (self.resnet, self.effnet, self.unet):
-            try:
-                adapter.ensure_loaded()
-            except Exception:
-                pass
+        self.registry.load_all()
         return self.get_models_status()
 
     def get_models_status(self) -> Dict[str, Any]:
-        models_out = []
-        for s in (self.resnet.status(), self.effnet.status(), self.unet.status()):
-            p = Path(s["checkpoint_path"])
-            s["file_size_mb"] = round(p.stat().st_size / (1024 * 1024), 2) if p.exists() else None
-            models_out.append(s)
+        reg = self.registry.statuses()
         return {
-            "core_model_count": 3,
+            "core_model_count": reg["core_model_count"],
+            "patch_contract": self.patch_contract,
             "sequential_inference": bool(self.cfg.get("runtime", {}).get("sequential_inference", True)),
-            "calibration": {
-                "applied": self.calibration.calibrated,
-                "resnet18_temperature": self.calibration.resnet18_temperature,
-                "efficientnetb0_temperature": self.calibration.efficientnetb0_temperature,
-            },
-            "models": models_out,
+            "calibration": self.calibration.to_dict(),
+            "domain_shift_reference_loaded": self.domain_shift_analyzer.loaded,
+            "models": reg["models"],
         }
 
     def inspect_bytes(
@@ -110,30 +102,54 @@ class WeldSightService:
         filename: str,
         include_gradcam: bool = True,
         include_segmentation: bool = True,
+        include_stability: bool = True,
     ) -> Dict[str, Any]:
-        """Execute full WeldSight-Q screening pipeline on an uploaded image."""
+        """Execute full WeldSight-Q patch screening pipeline on an uploaded image."""
         t_start = time.perf_counter()
 
-        # Module A: Image ingestion & preservation
+        # Module A: Image ingestion, magic bytes, patch contract & preservation
         radiograph = ingest_image_bytes(raw_bytes, filename, self.cfg)
 
         # Module B: Non-neural image-quality assessment
         quality = self.quality_analyzer.analyze(radiograph.grayscale_uint8)
 
-        # Module C: Sequential dual-model classification
-        resnet_out = self.resnet.predict(radiograph)
-        effnet_out = self.effnet.predict(radiograph)
+        # Module C: Sequential dual-model classification + penultimate embeddings
+        resnet_out, rn_embedding = self.resnet.predict_with_embedding(radiograph)
+        effnet_out, eff_embedding = self.effnet.predict_with_embedding(radiograph)
 
-        # Stage 3: Validation-fitted temperature scaling
+        # Stage 3: Validation-fitted temperature scaling & ensemble combination
         rn_cal_vec = self.calibration.calibrate_resnet18(resnet_out.logits)
         eff_cal_vec = self.calibration.calibrate_efficientnet(effnet_out.logits)
         rn_cal_probs = {c: float(rn_cal_vec[i]) for i, c in enumerate(CANONICAL_CLASSES)}
         eff_cal_probs = {c: float(eff_cal_vec[i]) for i, c in enumerate(CANONICAL_CLASSES)}
 
         # Stage 4: Disagreement & uncertainty
-        disagreement = self.disagreement_analyzer.analyze(rn_cal_vec, eff_cal_vec)
+        disagreement = self.disagreement_analyzer.analyze(
+            rn_cal_vec, eff_cal_vec, calibration=self.calibration
+        )
 
-        # Module D: Independent U-Net segmentation (supporting evidence)
+        # Stage 5: Patch-level domain-shift indicator
+        domain_shift_res = self.domain_shift_analyzer.analyze(
+            resnet_embedding=rn_embedding,
+            effnet_embedding=eff_embedding,
+        )
+
+        # Stage 6: Controlled perturbation stability
+        stability_res: StabilityResult | None = None
+        if include_stability:
+            try:
+                stability_res = self.stability_analyzer.analyze(
+                    gray_uint8=radiograph.grayscale_uint8,
+                    orig_rn_probs=rn_cal_vec,
+                    orig_eff_probs=eff_cal_vec,
+                    resnet=self.resnet,
+                    effnet=self.effnet,
+                    calibration=self.calibration,
+                )
+            except Exception as exc:
+                logger.warning("Stability analysis skipped for %s: %s", radiograph.inspection_id, exc)
+
+        # Module D: Supporting U-Net segmentation (visual pseudo-mask evidence; non-gating by default)
         seg_out: SegmentationOutput | None = None
         if include_segmentation:
             try:
@@ -153,7 +169,7 @@ class WeldSightService:
                     connected_components=0,
                     bounding_boxes=[],
                     inference_time_ms=0.0,
-                    weak_supervision_disclaimer=f"Segmentation failed: {exc}",
+                    weak_supervision_disclaimer=f"Segmentation unavailable: {exc}",
                 )
 
         # Module E: Explainability (Grad-CAM)
@@ -165,12 +181,16 @@ class WeldSightService:
             g_rn = self.gradcam.explain_resnet18(self.resnet, radiograph, target_class_index=rn_idx)
             g_eff = self.gradcam.explain_efficientnet(self.effnet, radiograph, target_class_index=eff_idx)
 
-        # Stage 5 & 6: Quality-Gated Selective Ensemble decision
+        # Stage 7 & 8: Reliability & Quality-Gated Selective Ensemble decision
         qgse_decision = self.decision_engine.evaluate(
             quality=quality,
             disagreement=disagreement,
             segmentation=seg_out,
             calibration_applied=self.calibration.calibrated,
+            stability=stability_res,
+            domain_shift=domain_shift_res,
+            stability_requested=include_stability,
+            segmentation_requested=include_segmentation,
         )
 
         # Save visual artifacts and structured report
@@ -197,8 +217,20 @@ class WeldSightService:
             qgse_decision=qgse_decision,
             artifacts=artifacts,
             total_pipeline_ms=total_ms,
+            stability=stability_res,
+            domain_shift=domain_shift_res,
         )
         self.repo.save_inspection(report)
+        logger.info(
+            "Inspection %s | %s | class=%s | quality=%s | stability=%s | shift=%s | %.1f ms",
+            radiograph.inspection_id,
+            qgse_decision.decision_state,
+            qgse_decision.displayed_class,
+            quality.quality_label,
+            stability_res.stability_label if stability_res else "not_evaluated",
+            domain_shift_res.risk_level,
+            total_ms,
+        )
         return report
 
     def _load_experiment_json(self, rel_path: str) -> Dict[str, Any] | None:
@@ -206,6 +238,13 @@ class WeldSightService:
         if path.exists():
             with open(path, "r", encoding="utf-8") as f:
                 return json.load(f)
+        return None
+
+    def _load_first_existing_json(self, candidates: List[str]) -> Dict[str, Any] | None:
+        for rel in candidates:
+            loaded = self._load_experiment_json(rel)
+            if loaded is not None:
+                return loaded
         return None
 
     def _compute_research_extras(self) -> Dict[str, Any]:
@@ -241,7 +280,6 @@ class WeldSightService:
                     tpr = np.concatenate([[0.0], tps / pos, [1.0]])
                     fpr = np.concatenate([[0.0], fps / neg, [1.0]])
                     auc_val = float(np.trapezoid(tpr, fpr) if hasattr(np, "trapezoid") else np.trapz(tpr, fpr))
-                    # Sample 30 points along the curve for crisp UI rendering
                     idx = np.unique(np.linspace(0, len(fpr) - 1, 30, dtype=int))
                     roc_cls[cname] = {
                         "auc": round(auc_val, 5),
@@ -254,7 +292,6 @@ class WeldSightService:
                 "efficientnetb0": roc_for_probs(p_eff),
             }
 
-            # JSD distribution & disagreement by predicted class
             jsd = jensen_shannon_divergence(p_rn, p_eff)
             pred_rn = p_rn.argmax(axis=1)
             pred_eff = p_eff.argmax(axis=1)
@@ -278,8 +315,8 @@ class WeldSightService:
                 },
             }
 
-            # Quality distributions on test split
             qm = tst["quality_metrics"]
+
             def hist_1d(arr: np.ndarray, upper_q: float = 98.0) -> List[Dict[str, Any]]:
                 hi = max(float(np.percentile(arr, upper_q)), float(arr.min()) + 1e-3)
                 counts, edges = np.histogram(np.clip(arr, arr.min(), hi), bins=10)
@@ -326,13 +363,23 @@ class WeldSightService:
         return out
 
     def get_model_comparison(self) -> Dict[str, Any]:
-        """Return verified model comparison metrics from baseline & calibration experiments."""
+        """Return verified model comparison metrics from baseline, calibration, and grouped CV experiments."""
         baseline = self._load_experiment_json("baseline/baseline_comparison.json")
         calibration = self._load_experiment_json("calibration/calibration_summary.json")
         resnet_official = self._load_experiment_json("../models/resnet18/test_metrics.json")
+        grouped_cv = self._load_first_existing_json([
+            "cv/grouped_cv_results.json",
+            "cv/grouped_cv_summary.json",
+        ])
+        rrt30r_shift = self._load_first_existing_json([
+            "domain_shift/analyze_rrt30r_results.json",
+            "domain_shift/rrt30r_analysis.json",
+            "domain_shift/domain_shift_summary.json",
+        ])
         extras = self._compute_research_extras()
         return {
             "dataset": "RIAWELC-RS v1.0.0",
+            "patch_contract": self.patch_contract,
             "test_population_limitation": (
                 "Official test split contains 2,729 patches derived from only 6 source radiographs "
                 "(RRT-22R, RRT-29R, RRT-30R, RRT-42R, RRT-90R, RRT-98R). Results cannot prove broad "
@@ -341,18 +388,54 @@ class WeldSightService:
             "baseline_comparison": baseline,
             "calibration_summary": calibration,
             "resnet18_training_notebook_metrics": resnet_official,
+            "grouped_cv": grouped_cv,
+            "rrt30r_shift": rrt30r_shift,
             "validation_baseline": extras.get("validation_baseline"),
             "roc_curves_test": extras.get("roc_curves_test"),
         }
 
     def get_analytics_summary(self) -> Dict[str, Any]:
-        """Return combined live inspection stats + verified E1-E8 experimental research results."""
+        """Return combined live inspection stats + verified E1-E12 experimental research results."""
         extras = self._compute_research_extras()
         return {
+            "patch_contract": self.patch_contract,
             "live_database": self.repo.get_summary_stats(),
             "calibration": self._load_experiment_json("calibration/calibration_summary.json"),
+            "disagreement": self._load_first_existing_json([
+                "disagreement/disagreement_results.json",
+            ]),
             "robustness": self._load_experiment_json("robustness/robustness_results.json"),
             "selective_prediction": self._load_experiment_json("selective_prediction/qgse_evaluation.json"),
+            "matched_coverage": self._load_first_existing_json([
+                "selective_prediction/matched_coverage_e8.json",
+                "selective_prediction/matched_coverage.json",
+                "selective_prediction/qgse_evaluation.json",
+            ]),
+            "two_stage_screening": self._load_first_existing_json([
+                "selective_prediction/two_stage_screening_e9.json",
+                "selective_prediction/two_stage_screening.json",
+                "selective_prediction/qgse_evaluation.json",
+            ]),
+            "ablation": self._load_first_existing_json([
+                "selective_prediction/ablation_e10.json",
+                "selective_prediction/ablation_results.json",
+                "selective_prediction/qgse_evaluation.json",
+            ]),
+            "stability": self._load_experiment_json("stability/stability_results.json"),
+            "domain_shift": self._load_first_existing_json([
+                "domain_shift/analyze_rrt30r_results.json",
+                "domain_shift/rrt30r_analysis.json",
+                "domain_shift/domain_shift_summary.json",
+            ]),
+            "patch_domain_shift_detector": self._load_first_existing_json([
+                "domain_shift/domain_shift_results.json",
+                "domain_shift/patch_shift_eval.json",
+            ]),
+            "grouped_cv": self._load_first_existing_json([
+                "cv/grouped_cv_results.json",
+                "cv/grouped_cv_summary.json",
+            ]),
+            "error_analysis": self._load_experiment_json("baseline/error_analysis.json"),
             "baseline": self._load_experiment_json("baseline/baseline_comparison.json"),
             "quality_distribution": self._load_experiment_json("calibration/quality_thresholds_analysis.json"),
             "disagreement_distributions": extras.get("disagreement_distributions"),
@@ -361,5 +444,7 @@ class WeldSightService:
                 "quality_thresholds": self.cfg.get("quality_thresholds"),
                 "qgse": self.cfg.get("qgse"),
                 "calibration": self.cfg.get("calibration"),
+                "stability": self.cfg.get("stability"),
+                "domain_shift": self.cfg.get("domain_shift"),
             },
         }

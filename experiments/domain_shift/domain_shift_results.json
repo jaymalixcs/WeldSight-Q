@@ -1,0 +1,107 @@
+{
+  "experiment": "E7: Patch-Level Embedding Domain-Shift Indicator (Training-Fitted, Validation-Calibrated)",
+  "reference_meta": {
+    "fitted_on": "RIAWELC-RS training split (N=15,663, 15 radiographs)",
+    "thresholds_calibrated_on": "RIAWELC-RS validation split (N=3,572, 8 radiographs)",
+    "resnet18_layer": "avgpool (512-d)",
+    "efficientnetb0_layer": "gap (1280-d)",
+    "covariance_estimator": "LedoitWolf + 1e-3*I ridge",
+    "rn_dist_mean": 14.89286,
+    "rn_dist_std": 4.02217,
+    "eff_dist_mean": 24.96055,
+    "eff_dist_std": 9.25432,
+    "val_score_percentiles": {
+      "p50": 0.9745,
+      "p90": 3.9289,
+      "p95": 5.23085,
+      "p99": 10.74901
+    },
+    "moderate_threshold_val_p95": 5.23085,
+    "high_threshold_val_p99": 10.74901,
+    "formula": {
+      "d_rn": "|| (rn_emb - rn_mean) @ rn_whitening ||_2",
+      "d_eff": "|| (eff_emb - eff_mean) @ eff_whitening ||_2",
+      "z_rn": "(d_rn - rn_dist_mean) / rn_dist_std",
+      "z_eff": "(d_eff - eff_dist_mean) / eff_dist_std",
+      "combined_score": "0.5 * (z_rn + z_eff)",
+      "cos_dist": "1 - max(class_means @ (emb / ||emb||_2))"
+    }
+  },
+  "validation_id_fpr": {
+    "moderate_threshold_val_p95": 0.05011,
+    "high_threshold_val_p99": 0.01008
+  },
+  "test_detection_metrics": {
+    "rrt30r_vs_other_test_auroc_combined": 0.49853,
+    "rrt30r_vs_other_test_auroc_resnet18": 0.61045,
+    "rrt30r_vs_other_test_auroc_effnetb0": 0.41008,
+    "rrt30r_vs_id_val_auroc_combined": 0.49467,
+    "test_error_detection_auroc_combined": 0.52932,
+    "rrt30r_tpr_at_val_p95": 0.0,
+    "other_test_fpr_at_val_p95": 0.01637,
+    "rrt30r_tpr_at_val_p99": 0.0,
+    "other_test_fpr_at_val_p99": 0.0
+  },
+  "per_test_radiograph": [
+    {
+      "source_radiograph": "RRT-22R",
+      "n_patches": 566,
+      "consensus_acc": 0.9152,
+      "mean_combined_z": 1.3565,
+      "median_combined_z": 1.2005,
+      "p95_combined_z": 2.9225,
+      "flagged_moderate_rate": 0.0,
+      "flagged_high_rate": 0.0
+    },
+    {
+      "source_radiograph": "RRT-29R",
+      "n_patches": 265,
+      "consensus_acc": 0.8906,
+      "mean_combined_z": 1.3247,
+      "median_combined_z": 0.8518,
+      "p95_combined_z": 5.5768,
+      "flagged_moderate_rate": 0.0717,
+      "flagged_high_rate": 0.0
+    },
+    {
+      "source_radiograph": "RRT-30R",
+      "n_patches": 591,
+      "consensus_acc": 0.4399,
+      "mean_combined_z": 1.0113,
+      "median_combined_z": 1.0272,
+      "p95_combined_z": 2.0967,
+      "flagged_moderate_rate": 0.0,
+      "flagged_high_rate": 0.0
+    },
+    {
+      "source_radiograph": "RRT-42R",
+      "n_patches": 776,
+      "consensus_acc": 0.9665,
+      "mean_combined_z": 0.7548,
+      "median_combined_z": 1.0437,
+      "p95_combined_z": 2.7751,
+      "flagged_moderate_rate": 0.0,
+      "flagged_high_rate": 0.0
+    },
+    {
+      "source_radiograph": "RRT-90R",
+      "n_patches": 374,
+      "consensus_acc": 0.9198,
+      "mean_combined_z": 0.4705,
+      "median_combined_z": 0.4686,
+      "p95_combined_z": 1.2104,
+      "flagged_moderate_rate": 0.0,
+      "flagged_high_rate": 0.0
+    },
+    {
+      "source_radiograph": "RRT-98R",
+      "n_patches": 157,
+      "consensus_acc": 1.0,
+      "mean_combined_z": 3.1611,
+      "median_combined_z": 3.1251,
+      "p95_combined_z": 5.7474,
+      "flagged_moderate_rate": 0.1019,
+      "flagged_high_rate": 0.0
+    }
+  ]
+}

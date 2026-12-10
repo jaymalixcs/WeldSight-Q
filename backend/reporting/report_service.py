@@ -13,9 +13,15 @@ from backend.adapters.resnet18_adapter import ClassifierOutput
 from backend.adapters.unet_adapter import SegmentationOutput
 from backend.calibration.manager import CalibrationManager
 from backend.decision_engine.disagreement import DisagreementMetrics
-from backend.decision_engine.qgse import QGSEDdecision
+from backend.decision_engine.domain_shift import DomainShiftResult
+from backend.decision_engine.qgse import QGSEDecision
+from backend.decision_engine.stability import StabilityResult
 from backend.explainability.gradcam import GradCAMResult, render_segmentation_visuals
-from backend.preprocessing.pipelines import IngestedRadiograph
+from backend.preprocessing.pipelines import (
+    PATCH_CONTRACT_NOTICE,
+    IngestedRadiograph,
+    validate_inspection_id,
+)
 from backend.quality.analyzer import ImageQualityResult
 
 
@@ -23,12 +29,20 @@ class InspectionReportService:
     """Persists original + derived visual artifacts and generates JSON/HTML/Markdown reports."""
 
     def __init__(self, artifacts_root: Path | str):
-        self.artifacts_root = Path(artifacts_root)
+        self.artifacts_root = Path(artifacts_root).resolve()
         self.artifacts_root.mkdir(parents=True, exist_ok=True)
 
     @staticmethod
     def _save_rgb(arr_rgb: np.ndarray, path: Path) -> None:
         Image.fromarray(arr_rgb).save(path, format="PNG")
+
+    def _safe_inspection_dir(self, inspection_id: str) -> Path:
+        safe_id = validate_inspection_id(inspection_id)
+        out_dir = (self.artifacts_root / safe_id).resolve()
+        if not out_dir.is_relative_to(self.artifacts_root):
+            raise ValueError("Resolved artifact path escapes configured artifacts directory.")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir
 
     def save_visual_artifacts(
         self,
@@ -38,13 +52,15 @@ class InspectionReportService:
         segmentation: SegmentationOutput | None,
     ) -> Dict[str, str]:
         """Save original image (preserved) and all visual overlays; return URL paths."""
-        insp_id = radiograph.inspection_id
-        out_dir = self.artifacts_root / insp_id
-        out_dir.mkdir(parents=True, exist_ok=True)
+        insp_id = validate_inspection_id(radiograph.inspection_id)
+        out_dir = self._safe_inspection_dir(insp_id)
 
-        # Always preserve original radiograph cleanly
+        # Preserve original radiograph cleanly (and ensure 8-bit preview PNG renders accurately)
         orig_path = out_dir / "original.png"
-        radiograph.original_pil.save(orig_path, format="PNG")
+        if radiograph.source_bit_depth > 8:
+            Image.fromarray(radiograph.grayscale_uint8, mode="L").save(orig_path, format="PNG")
+        else:
+            radiograph.original_pil.save(orig_path, format="PNG")
         urls: Dict[str, str] = {
             "original": f"/artifacts/{insp_id}/original.png",
         }
@@ -61,7 +77,12 @@ class InspectionReportService:
             urls["gradcam_effnet_heatmap"] = f"/artifacts/{insp_id}/gradcam_effnet_heatmap.png"
             urls["gradcam_effnet_overlay"] = f"/artifacts/{insp_id}/gradcam_effnet_overlay.png"
 
-        if segmentation is not None and segmentation.available and segmentation.prob_map is not None and segmentation.binary_mask is not None:
+        if (
+            segmentation is not None
+            and segmentation.available
+            and segmentation.prob_map is not None
+            and segmentation.binary_mask is not None
+        ):
             vis = render_segmentation_visuals(
                 radiograph.grayscale_uint8,
                 segmentation.prob_map,
@@ -89,9 +110,11 @@ class InspectionReportService:
         segmentation: SegmentationOutput | None,
         gradcam_resnet: GradCAMResult | None,
         gradcam_effnet: GradCAMResult | None,
-        qgse_decision: QGSEDdecision,
+        qgse_decision: QGSEDecision,
         artifacts: Dict[str, str],
         total_pipeline_ms: float,
+        stability: StabilityResult | None = None,
+        domain_shift: DomainShiftResult | None = None,
     ) -> Dict[str, Any]:
         """Assemble the full structured inspection report payload."""
         rn_cal_class = max(resnet_cal_probs, key=resnet_cal_probs.get)
@@ -101,6 +124,7 @@ class InspectionReportService:
             "inspection_id": radiograph.inspection_id,
             "timestamp_utc": radiograph.timestamp_utc,
             "total_pipeline_ms": round(total_pipeline_ms, 2),
+            "patch_contract": PATCH_CONTRACT_NOTICE,
             "image_metadata": {
                 "filename": radiograph.filename,
                 "sha256": radiograph.sha256,
@@ -109,6 +133,8 @@ class InspectionReportService:
                 "height": radiograph.height,
                 "original_mode": radiograph.original_mode,
                 "channels": radiograph.channels,
+                "source_bit_depth": radiograph.source_bit_depth,
+                "normalization_applied": radiograph.normalization_applied,
             },
             "model_versions": {
                 "resnet18": resnet_raw.model_version,
@@ -116,11 +142,7 @@ class InspectionReportService:
                 "unet": segmentation.model_version if segmentation else "unavailable",
             },
             "quality": quality.to_dict(),
-            "calibration": {
-                "applied": calibration.calibrated,
-                "resnet18_temperature": calibration.resnet18_temperature,
-                "efficientnetb0_temperature": calibration.efficientnetb0_temperature,
-            },
+            "calibration": calibration.to_dict(),
             "models": {
                 "resnet18": {
                     **resnet_raw.to_dict(),
@@ -140,22 +162,42 @@ class InspectionReportService:
                 },
             },
             "disagreement": disagreement.to_dict(),
-            "segmentation": segmentation.to_summary_dict() if segmentation else {"available": False},
+            "stability": (
+                stability.to_dict()
+                if stability is not None
+                else {"available": False, "stability_label": "not_evaluated"}
+            ),
+            "domain_shift": (
+                domain_shift.to_dict()
+                if domain_shift is not None
+                else {"available": False, "status": "unavailable", "risk_level": "unavailable"}
+            ),
+            "segmentation": (
+                segmentation.to_summary_dict()
+                if segmentation is not None
+                else {"available": False}
+            ),
             "explainability": {
                 "resnet18": {
                     "target_class": gradcam_resnet.target_class,
                     "peak_region_bbox": gradcam_resnet.peak_region_bbox,
                     "note": gradcam_resnet.explanation_note,
-                } if gradcam_resnet else None,
+                }
+                if gradcam_resnet
+                else None,
                 "efficientnetb0": {
                     "target_class": gradcam_effnet.target_class,
                     "peak_region_bbox": gradcam_effnet.peak_region_bbox,
                     "note": gradcam_effnet.explanation_note,
-                } if gradcam_effnet else None,
+                }
+                if gradcam_effnet
+                else None,
             },
             "qgse_decision": qgse_decision.to_dict(),
             "artifacts": artifacts,
             "human_review_status": "pending" if qgse_decision.requires_human_review else "auto_screened",
+            "reviewer_name": "",
+            "reviewer_decision": "",
             "reviewer_notes": "",
             "reviewed_at_utc": None,
         }
@@ -168,25 +210,58 @@ class InspectionReportService:
         eff = report["models"]["efficientnetb0"]
         dis = report["disagreement"]
         seg = report["segmentation"]
+        stab = report.get("stability") or {}
+        ds = report.get("domain_shift") or {}
         dec = report["qgse_decision"]
         meta = report["image_metadata"]
+        two_stage = dec.get("two_stage") or {}
+        gates = dec.get("gate_statuses") or {}
 
         reasons = "\n".join(f"- {r}" for r in dec["human_review_reasons"]) or "- None"
+        warnings_md = "\n".join(f"- {w}" for w in dec.get("warnings", [])) or "- None"
         flags = "\n".join(f"- {f}" for f in q["flags"]) or "- No quality flags"
+        gates_md = "\n".join(f"- **{k}:** `{v}`" for k, v in gates.items()) or "- N/A"
+
+        stab_section = (
+            f"- **Stability Label:** `{stab.get('stability_label', 'N/A')}` (score `{stab.get('stability_score', 0.0):.3f}`)\n"
+            f"- **Label Flip Rate:** `{stab.get('label_flip_rate', 0.0):.2%}` ({stab.get('label_flip_count', 0)}/{stab.get('num_perturbations', 0)}) | "
+            f"**Mean Perturbation JSD:** `{stab.get('mean_jsd_from_original', 0.0):.4f}` | "
+            f"**Mean Prob Variation:** `{stab.get('mean_prob_variation', 0.0):.2%}`\n"
+            f"- **Reason:** {stab.get('instability_reason', '')}"
+            if stab.get("available")
+            else "- Not evaluated or unavailable for this inspection."
+        )
+
+        ds_section = (
+            f"- **Risk Level:** `{ds.get('risk_level', 'unavailable')}` | **Shift Score:** `{ds.get('shift_score')}`\n"
+            f"- **Note:** {ds.get('reason', '')} ({ds.get('scope_note', '')})"
+            if ds.get("available")
+            else f"- **Status:** `unavailable` — {ds.get('reason', 'Domain-shift reference stats unavailable.')}"
+        )
 
         return f"""# WeldSight-Q Radiographic Screening Report
 
 - **Inspection ID:** `{report['inspection_id']}`
 - **Timestamp (UTC):** `{report['timestamp_utc']}`
+- **Scope:** {report.get('patch_contract', PATCH_CONTRACT_NOTICE)}
 - **Source File:** `{meta['filename']}` ({meta['width']}x{meta['height']}, mode `{meta['original_mode']}`, SHA-256 `{meta['sha256'][:16]}...`)
-- **Human Review Status:** `{report.get('human_review_status', 'pending')}`
+- **Human Review Status:** `{report.get('human_review_status', 'pending')}` | **Reviewer:** `{report.get('reviewer_name') or '—'}` | **Reviewer Decision:** `{report.get('reviewer_decision') or '—'}`
 
 ## 1. Quality-Gated Selective Ensemble (QGSE) Decision
+- **Selective Category:** **{dec.get('decision_category', 'HUMAN REVIEW REQUIRED')}**
 - **Decision State:** **{dec['decision_state']}**
 - **Displayed Class:** `{dec['displayed_class']}`
 - **Combined Calibrated Confidence:** `{dec['combined_confidence']:.2%}`
+- **Decision Explanation:** {dec.get('decision_explanation', '')}
+- **Two-Stage Screening:** Stage A `P(defect)={two_stage.get('stage_a_defect_probability', 0.0):.2%}` (`{two_stage.get('stage_a_screening', 'N/A')}`) | Stage B top subtype `{two_stage.get('stage_b_top_subtype', 'N/A')}` | Candidates: `{', '.join(two_stage.get('candidate_classes', []))}`
 - **Requires Human Review:** `{dec['requires_human_review']}`
 - **Segmentation Consistency:** `{dec['segmentation_consistency']}` — {dec['segmentation_notes']}
+
+### Gate Matrix (4-State)
+{gates_md}
+
+### Warnings
+{warnings_md}
 
 ### Review / Routing Reasons
 {reasons}
@@ -209,7 +284,13 @@ class InspectionReportService:
 - **Mean Predictive Entropy:** `{dis['mean_predictive_entropy']:.4f}`
 - **Probability Margin:** `{dis['probability_margin']:.4f}`
 
-## 4. Weakly Supervised U-Net Localization
+## 4. Perturbation Prediction Stability
+{stab_section}
+
+## 5. Patch-Level Domain-Shift Indicator
+{ds_section}
+
+## 6. Weakly Supervised U-Net Localization (Supporting Evidence Only)
 - **Available:** `{seg.get('available')}`
 - **Foreground Area Fraction (p >= {seg.get('mask_threshold', 0.5)}):** `{seg.get('foreground_area_fraction', 0.0):.2%}`
 - **Peak Probability:** `{seg.get('peak_probability', 0.0):.3f}` | **Connected Components:** `{seg.get('connected_components', 0)}`
@@ -227,8 +308,31 @@ class InspectionReportService:
         eff = report["models"]["efficientnetb0"]
         dis = report["disagreement"]
         seg = report["segmentation"]
+        stab = report.get("stability") or {}
+        ds = report.get("domain_shift") or {}
         meta = report["image_metadata"]
+        gates = dec.get("gate_statuses") or {}
         reasons_html = "".join(f"<li>{html.escape(r)}</li>" for r in dec["human_review_reasons"]) or "<li>No automated review flags triggered.</li>"
+        warnings_str = ", ".join(dec.get("warnings", [])) or "None"
+        gates_rows = "".join(
+            f"<tr><td>{html.escape(k)}</td><td><strong>{html.escape(str(v))}</strong></td></tr>"
+            for k, v in gates.items()
+        )
+        stab_html = (
+            f"<strong>Status:</strong> {html.escape(str(stab.get('stability_label', 'N/A')))} "
+            f"(score {stab.get('stability_score', 0.0):.3f}) | "
+            f"<strong>Flip Rate:</strong> {stab.get('label_flip_rate', 0.0):.1%} | "
+            f"<strong>Mean Perturbation JSD:</strong> {stab.get('mean_jsd_from_original', 0.0):.4f} | "
+            f"<strong>Reason:</strong> {html.escape(str(stab.get('instability_reason', '')))}"
+            if stab.get("available")
+            else "Not evaluated or unavailable for this inspection."
+        )
+        ds_html = (
+            f"<strong>Risk Level:</strong> {html.escape(str(ds.get('risk_level', 'unavailable')))} "
+            f"(score {ds.get('shift_score')}) — {html.escape(str(ds.get('reason', '')))}"
+            if ds.get("available")
+            else f"Unavailable — {html.escape(str(ds.get('reason', 'Reference stats missing.')))}"
+        )
         return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -253,9 +357,14 @@ class InspectionReportService:
   <p><strong>Inspection ID:</strong> {html.escape(report['inspection_id'])} &nbsp;|&nbsp;
      <strong>Timestamp (UTC):</strong> {html.escape(report['timestamp_utc'])} &nbsp;|&nbsp;
      <strong>File:</strong> {html.escape(meta['filename'])} ({meta['width']}x{meta['height']})</p>
-  <p><strong>QGSE Decision:</strong> <span class="badge {html.escape(dec['decision_state'])}">{html.escape(dec['decision_state'])}</span>
+  <p><strong>Scope:</strong> {html.escape(str(report.get('patch_contract', PATCH_CONTRACT_NOTICE)))}</p>
+  <p><strong>QGSE Decision:</strong> <span class="badge {html.escape(dec['decision_state'])}">{html.escape(dec.get('decision_category', dec['decision_state']))} ({html.escape(dec['decision_state'])})</span>
      &nbsp; <strong>Displayed Class:</strong> {html.escape(str(dec['displayed_class']))}
      &nbsp; <strong>Confidence:</strong> {dec['combined_confidence']:.2%}</p>
+  <p><strong>Explanation:</strong> {html.escape(str(dec.get('decision_explanation', '')))}</p>
+  <p><strong>Active Warnings:</strong> {html.escape(warnings_str)}</p>
+  <h2>4-State Gate Matrix</h2>
+  <table><tr><th>Gate</th><th>Status</th></tr>{gates_rows}</table>
   <h2>Routing & Review Rationale</h2>
   <ul>{reasons_html}</ul>
   <h2>Dual-Classifier Summary</h2>
@@ -266,11 +375,20 @@ class InspectionReportService:
   </table>
   <p><strong>Agreement:</strong> {dis['models_agree']} | <strong>JSD:</strong> {dis['jensen_shannon_divergence']:.4f} |
      <strong>Entropy:</strong> {dis['mean_predictive_entropy']:.4f} | <strong>Margin:</strong> {dis['probability_margin']:.4f}</p>
-  <h2>Image Quality & U-Net Localization</h2>
+  <h2>Perturbation Prediction Stability</h2>
+  <p>{stab_html}</p>
+  <h2>Patch-Level Domain Shift</h2>
+  <p>{ds_html}</p>
+  <h2>Image Quality & U-Net Localization (Supporting Visual Evidence)</h2>
   <p><strong>Quality Tier:</strong> {html.escape(q['quality_label'])} (score {q['quality_score']:.3f}) |
      <strong>Q=[blur, contrast, noise, brightness, res]:</strong> {q['quality_vector']}</p>
   <p><strong>U-Net Consistency:</strong> {html.escape(dec['segmentation_consistency'])} — {html.escape(dec['segmentation_notes'])}
      (fg area: {seg.get('foreground_area_fraction', 0.0):.2%}, peak prob: {seg.get('peak_probability', 0.0):.3f})</p>
+  <h2>Human Review Audit Trail</h2>
+  <p><strong>Status:</strong> {html.escape(str(report.get('human_review_status', 'pending')))} |
+     <strong>Reviewer:</strong> {html.escape(str(report.get('reviewer_name') or '—'))} |
+     <strong>Decision:</strong> {html.escape(str(report.get('reviewer_decision') or '—'))} |
+     <strong>Reviewed At:</strong> {html.escape(str(report.get('reviewed_at_utc') or '—'))}</p>
   <div class="disclaimer"><strong>Disclaimer:</strong> {html.escape(dec['screening_disclaimer'])}</div>
   <pre>{md_escaped}</pre>
 </body>

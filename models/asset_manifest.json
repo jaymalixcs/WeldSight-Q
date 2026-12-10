@@ -1,0 +1,205 @@
+{
+  "manifest_version": "1.0.0",
+  "project": "WeldSight-Q",
+  "generated_by": "audit",
+  "strict_scope": {
+    "core_model_count": 3,
+    "canonical_classes": [
+      "crack",
+      "lack_of_penetration",
+      "no_defect",
+      "porosity"
+    ],
+    "dataset_name": "RIAWELC-RS v1.0.0",
+    "external_datasets_merged": false
+  },
+  "models": {
+    "resnet18": {
+      "framework": "PyTorch",
+      "checkpoint_path": "models/resnet18/best_resnet18.pth",
+      "file_size_bytes": 44794571,
+      "file_size_mb": 42.719,
+      "sha256": "d55cd8dad14f0e8f6fc903de553382e6c1d1715b0420acf0a522cb10b6b05948",
+      "checkpoint_metadata": {
+        "architecture": "resnet18",
+        "epoch": 13,
+        "val_macro_f1": 0.9756719495055721,
+        "image_size": 224,
+        "class_names": [
+          "crack",
+          "lack_of_penetration",
+          "no_defect",
+          "porosity"
+        ],
+        "mean": [0.485, 0.456, 0.406],
+        "std": [0.229, 0.224, 0.225]
+      },
+      "input_contract": {
+        "shape": [null, 3, 224, 224],
+        "dtype": "float32",
+        "color_mode": "RGB (replicated from grayscale)",
+        "scaling": "[0.0, 1.0] then ImageNet normalize"
+      },
+      "output_contract": {
+        "shape": [null, 4],
+        "type": "raw_logits"
+      },
+      "gradcam_target_layer": "layer4[-1].conv2",
+      "provenance_note": "Also packaged inside weldsight_training_artifacts.zip alongside run_config.json, training_history.csv, test_predictions.csv, test_metrics.json, test_classification_report.csv, confusion_matrix.png, roc_curves.png."
+    },
+    "efficientnetb0": {
+      "framework": "TensorFlow/Keras",
+      "checkpoint_path": "classifier_efficientnetb0_v1.keras",
+      "file_size_bytes": 46470910,
+      "file_size_mb": 44.318,
+      "sha256": "c7d2c773dde9dadbc9eff2174ab2b95bd8b678fc942e7cdbe33a8ee8d6a20164",
+      "archive_metadata": {
+        "keras_version": "3.13.2",
+        "date_saved": "2026-02-17@02:15:29",
+        "top_level_layers": [
+          "input_image",
+          "grayscale_to_rgb",
+          "efficientnetb0",
+          "gap",
+          "dropout",
+          "predictions"
+        ]
+      },
+      "input_contract": {
+        "shape": [null, 227, 227, 1],
+        "dtype": "float32",
+        "color_mode": "L (grayscale)",
+        "scaling": "[0.0, 255.0] (internal grayscale_to_rgb Conv2D + EfficientNetB0 Rescaling/Normalization)"
+      },
+      "output_contract": {
+        "shape": [null, 4],
+        "type": "softmax_probabilities (pre-softmax logits extracted from gap + predictions kernel/bias)"
+      },
+      "gradcam_target_layer": "top_activation",
+      "metadata_file": "models/efficientnetb0/model_info.json"
+    },
+    "unet": {
+      "framework": "TensorFlow/Keras",
+      "checkpoint_path": "segmentation_unet_v2.keras",
+      "file_size_bytes": 102831694,
+      "file_size_mb": 98.068,
+      "sha256": "46d99c9ee90ff65b2026120909f3a29aedafb69b67e9238e987291d35c9a512b215",
+      "archive_metadata": {
+        "keras_version": "3.13.2",
+        "date_saved": "2026-02-18@13:26:59",
+        "encoder": "efficientnetb0_encoder",
+        "output_layer": "segmentation_output"
+      },
+      "input_contract": {
+        "shape": [null, 224, 224, 1],
+        "dtype": "float32",
+        "color_mode": "L (grayscale)",
+        "scaling": "[0.0, 255.0] (internal grayscale_to_rgb Conv2D + efficientnetb0_encoder)"
+      },
+      "output_contract": {
+        "shape": [null, 224, 224, 1],
+        "type": "sigmoid_foreground_probability_map",
+        "channels": ["defect_foreground_probability"]
+      },
+      "metadata_file": "models/unet/model_info.json",
+      "weak_supervision_note": "Trained on Grad-CAM pseudo-masks; not expert pixel annotations. No Defect is not a separate channel."
+    }
+  },
+  "dataset": {
+    "archive_path": "riawelc-rs-dataset.zip",
+    "total_zip_entries": 21970,
+    "non_image_entries": [
+      "Dataset_partitioned/training/README.md"
+    ],
+    "sample_images": {
+      "count": 5,
+      "folder": "Dataset_partitioned/samples/",
+      "dimensions": [227, 227],
+      "pil_mode": "L",
+      "files": [
+        "Dataset_partitioned/samples/sample_borderline.png",
+        "Dataset_partitioned/samples/sample_crack.png",
+        "Dataset_partitioned/samples/sample_lack_of_penetration.png",
+        "Dataset_partitioned/samples/sample_no_defect.png",
+        "Dataset_partitioned/samples/sample_porosity.png"
+      ]
+    },
+    "partitioned_patches_total": 21964,
+    "verified_image_dimensions": [227, 227],
+    "verified_pil_mode": "L",
+    "readme_discrepancy_note": "Dataset_partitioned/training/README.md describes the original 24,407 224x224 RIAWELC dataset; all 21,964 partitioned PNGs in RIAWELC-RS are actually 227x227 8-bit grayscale (mode L).",
+    "filename_metadata_note": "Filename prefixes before first underscore identify 29 disjoint source radiograph groups (28 RRT-*R + 1 bam5). Meanings of A80 and S# tokens in filenames are not documented in dataset metadata.",
+    "group_overlap_across_splits": {},
+    "total_source_groups": 29,
+    "splits": {
+      "training": {
+        "total_patches": 15663,
+        "source_group_count": 15,
+        "unique_img_views": 53,
+        "class_counts": {
+          "crack": 3043,
+          "lack_of_penetration": 4684,
+          "no_defect": 4175,
+          "porosity": 3761
+        },
+        "groups": {
+          "RRT-09R": {"total": 5, "no_defect": 5},
+          "RRT-107R": {"total": 529, "crack": 24, "no_defect": 197, "porosity": 308},
+          "RRT-11R": {"total": 4, "no_defect": 4},
+          "RRT-12R": {"total": 1668, "no_defect": 817, "porosity": 851},
+          "RRT-13R": {"total": 1852, "lack_of_penetration": 1590, "no_defect": 191, "porosity": 71},
+          "RRT-15R": {"total": 733, "no_defect": 733},
+          "RRT-20R": {"total": 1071, "crack": 1044, "no_defect": 27},
+          "RRT-26R": {"total": 1689, "crack": 877, "no_defect": 353, "porosity": 459},
+          "RRT-27R": {"total": 667, "crack": 472, "no_defect": 88, "porosity": 107},
+          "RRT-28R": {"total": 939, "crack": 626, "porosity": 313},
+          "RRT-39R": {"total": 1634, "no_defect": 471, "porosity": 1163},
+          "RRT-40R": {"total": 984, "lack_of_penetration": 145, "no_defect": 636, "porosity": 203},
+          "RRT-88R": {"total": 1058, "lack_of_penetration": 749, "no_defect": 119, "porosity": 190},
+          "RRT-94R": {"total": 1121, "lack_of_penetration": 683, "no_defect": 382, "porosity": 56},
+          "RRT-99R": {"total": 1709, "lack_of_penetration": 1517, "no_defect": 152, "porosity": 40}
+        }
+      },
+      "validation": {
+        "total_patches": 3572,
+        "source_group_count": 8,
+        "unique_img_views": 32,
+        "class_counts": {
+          "crack": 521,
+          "lack_of_penetration": 1577,
+          "no_defect": 684,
+          "porosity": 790
+        },
+        "groups": {
+          "RRT-101R": {"total": 461, "lack_of_penetration": 393, "no_defect": 68},
+          "RRT-102R": {"total": 903, "lack_of_penetration": 357, "no_defect": 343, "porosity": 203},
+          "RRT-105R": {"total": 235, "lack_of_penetration": 212, "no_defect": 23},
+          "RRT-23R": {"total": 440, "lack_of_penetration": 432, "no_defect": 8},
+          "RRT-24R": {"total": 295, "crack": 279, "no_defect": 16},
+          "RRT-31R": {"total": 660, "no_defect": 226, "porosity": 434},
+          "RRT-97R": {"total": 115, "lack_of_penetration": 115},
+          "bam5": {"total": 463, "crack": 242, "lack_of_penetration": 68, "porosity": 153}
+        }
+      },
+      "testing": {
+        "total_patches": 2729,
+        "source_group_count": 6,
+        "unique_img_views": 24,
+        "class_counts": {
+          "crack": 442,
+          "lack_of_penetration": 609,
+          "no_defect": 541,
+          "porosity": 1137
+        },
+        "groups": {
+          "RRT-22R": {"total": 566, "lack_of_penetration": 228, "porosity": 338},
+          "RRT-29R": {"total": 265, "crack": 63, "no_defect": 104, "porosity": 98},
+          "RRT-30R": {"total": 591, "lack_of_penetration": 381, "no_defect": 74, "porosity": 136},
+          "RRT-42R": {"total": 776, "crack": 175, "no_defect": 270, "porosity": 331},
+          "RRT-90R": {"total": 374, "crack": 204, "no_defect": 93, "porosity": 77},
+          "RRT-98R": {"total": 157, "porosity": 157}
+        }
+      }
+    }
+  }
+}

@@ -26,18 +26,28 @@ def create_app(warmup: bool = True, config_path: Path | str | None = None) -> Fa
 
     app = FastAPI(
         title="WeldSight-Q API",
-        description="Quality-Aware Multi-Model Radiographic Weld Inspection System",
-        version="1.0.0",
+        description="Quality-Aware Multi-Model Radiographic Patch Inspection System",
+        version=str(service.cfg.get("version", "1.0.0")),
         lifespan=lifespan,
     )
     app.state.weldsight_service = service
 
+    allowed_origins = [
+        o
+        for o in service.cfg.get("security", {}).get(
+            "allowed_origins", ["http://127.0.0.1:8000", "http://localhost:8000"]
+        )
+        if o and o != "*"
+    ]
+    if not allowed_origins:
+        allowed_origins = ["http://127.0.0.1:8000", "http://localhost:8000"]
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
     app.include_router(api_router)

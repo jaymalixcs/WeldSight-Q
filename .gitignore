@@ -7,14 +7,23 @@ __pycache__/
 venv/
 .env
 
-# Runtime inspection artifacts & SQLite DB
-runtime_data/
-
-# Large dataset archive & intermediate experiment caches
+# Large model weights & dataset archives (do not commit binaries to Git)
+*.pth
+*.keras
+*.onnx
 riawelc-rs-dataset.zip
 weldsight_training_artifacts.zip
+WeldSight-Q_Complete_Project.zip
+WeldSight-Q_Improved_Project.zip
+
+# Runtime inspection artifacts, logs & SQLite DB
+runtime_data/
+*.log
+
+# Intermediate numpy inference caches
 experiments/baseline/cache/
 experiments/robustness/cache/
+experiments/stability/cache/
 
 # OS / IDE
 .DS_Store

@@ -1,0 +1,180 @@
+{
+  "experiment": "E9: Two-Stage P(defect) Screening vs Subtype Errors & Ambiguity Candidate Sets",
+  "stage_a_defect_screening": {
+    "definition": "P(defect) = P(crack) + P(lack_of_penetration) + P(porosity) = 1 - P(no_defect)",
+    "selected_review_threshold": 0.2,
+    "validation": {
+      "n": 3572,
+      "auroc": 1.0,
+      "auprc": 1.0,
+      "threshold_sweep": [
+        {
+          "threshold": 0.1,
+          "tp": 2888,
+          "fn_missed_defects": 0,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 1.0,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.0
+        },
+        {
+          "threshold": 0.15,
+          "tp": 2886,
+          "fn_missed_defects": 2,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 0.99931,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.00292
+        },
+        {
+          "threshold": 0.2,
+          "tp": 2886,
+          "fn_missed_defects": 2,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 0.99931,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.00292
+        },
+        {
+          "threshold": 0.25,
+          "tp": 2886,
+          "fn_missed_defects": 2,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 0.99931,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.00292
+        },
+        {
+          "threshold": 0.3,
+          "tp": 2884,
+          "fn_missed_defects": 4,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 0.99861,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.00581
+        },
+        {
+          "threshold": 0.4,
+          "tp": 2883,
+          "fn_missed_defects": 5,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 0.99827,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.00726
+        },
+        {
+          "threshold": 0.5,
+          "tp": 2882,
+          "fn_missed_defects": 6,
+          "fp": 0,
+          "tn": 684,
+          "sensitivity_defect_recall": 0.99792,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.0087
+        }
+      ]
+    },
+    "testing": {
+      "n": 2729,
+      "auroc": 0.99998,
+      "auprc": 1.0,
+      "threshold_sweep": [
+        {
+          "threshold": 0.1,
+          "tp": 2188,
+          "fn_missed_defects": 0,
+          "fp": 23,
+          "tn": 518,
+          "sensitivity_defect_recall": 1.0,
+          "specificity_nodefect": 0.95749,
+          "false_clear_rate_among_clears": 0.0
+        },
+        {
+          "threshold": 0.15,
+          "tp": 2187,
+          "fn_missed_defects": 1,
+          "fp": 21,
+          "tn": 520,
+          "sensitivity_defect_recall": 0.99954,
+          "specificity_nodefect": 0.96118,
+          "false_clear_rate_among_clears": 0.00192
+        },
+        {
+          "threshold": 0.2,
+          "tp": 2187,
+          "fn_missed_defects": 1,
+          "fp": 18,
+          "tn": 523,
+          "sensitivity_defect_recall": 0.99954,
+          "specificity_nodefect": 0.96673,
+          "false_clear_rate_among_clears": 0.00191
+        },
+        {
+          "threshold": 0.25,
+          "tp": 2187,
+          "fn_missed_defects": 1,
+          "fp": 15,
+          "tn": 526,
+          "sensitivity_defect_recall": 0.99954,
+          "specificity_nodefect": 0.97227,
+          "false_clear_rate_among_clears": 0.0019
+        },
+        {
+          "threshold": 0.3,
+          "tp": 2187,
+          "fn_missed_defects": 1,
+          "fp": 6,
+          "tn": 535,
+          "sensitivity_defect_recall": 0.99954,
+          "specificity_nodefect": 0.98891,
+          "false_clear_rate_among_clears": 0.00187
+        },
+        {
+          "threshold": 0.4,
+          "tp": 2187,
+          "fn_missed_defects": 1,
+          "fp": 1,
+          "tn": 540,
+          "sensitivity_defect_recall": 0.99954,
+          "specificity_nodefect": 0.99815,
+          "false_clear_rate_among_clears": 0.00185
+        },
+        {
+          "threshold": 0.5,
+          "tp": 2185,
+          "fn_missed_defects": 3,
+          "fp": 0,
+          "tn": 541,
+          "sensitivity_defect_recall": 0.99863,
+          "specificity_nodefect": 1.0,
+          "false_clear_rate_among_clears": 0.00551
+        }
+      ]
+    }
+  },
+  "stage_b_subtype_analysis": {
+    "n_true_defects_test": 2188,
+    "subtype_accuracy_on_true_defects": 0.78793,
+    "total_subtype_errors": 464,
+    "crack_lop_confusion_errors": 425,
+    "crack_lop_share_of_subtype_errors": 0.91595
+  },
+  "candidate_class_sets": {
+    "rule": "Set {crack, lack_of_penetration} when top1 in {crack, LOP}, P(crack)+P(LOP)>=0.70, |P(crack)-P(LOP)|<0.35; or general top-2 when margin<0.20",
+    "validation_set_coverage": 0.98796,
+    "test_ambiguous_count": 222,
+    "test_ambiguous_rate": 0.08135,
+    "test_mean_set_size": 1.0813,
+    "test_top1_accuracy": 0.82997,
+    "test_candidate_set_coverage": 0.85856,
+    "test_error_recovery_by_candidate_set": 0.1681,
+    "rrt30r_top1_accuracy": 0.43993,
+    "rrt30r_candidate_set_coverage": 0.49069
+  }
+}

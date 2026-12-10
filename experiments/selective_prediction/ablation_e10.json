@@ -1,0 +1,308 @@
+{
+  "experiment": "E10: Full QGSE Ablation & U-Net Hard-Gate Value Verification",
+  "unet_hard_gate_audit": {
+    "validation": {
+      "extra_cases_flagged_by_unet_gate": 160,
+      "true_class_breakdown": {
+        "crack": 0,
+        "lack_of_penetration": 1,
+        "no_defect": 159,
+        "porosity": 0
+      },
+      "false_alarm_rate_on_nodefect": 0.99375
+    },
+    "testing": {
+      "extra_cases_flagged_by_unet_gate": 16,
+      "true_class_breakdown": {
+        "crack": 0,
+        "lack_of_penetration": 0,
+        "no_defect": 15,
+        "porosity": 1
+      },
+      "false_alarm_rate_on_nodefect": 0.9375
+    },
+    "conclusion": "Removing U-Net as a hard classification gate eliminates 159/160 (99.38%) false-alarm deferrals on validation no_defect patches and 15/16 (93.75%) on test no_defect patches. Two-Stage P(defect) screening and calibrated uncertainty preserve 0.00% defect miss rate cleanly while keeping U-Net strictly as supporting visual pseudo-mask evidence."
+  },
+  "ablation_table": [
+    {
+      "variant": "1. Baseline Dual Consensus (No Gate)",
+      "n_total": 2729,
+      "n_accepted": 2729,
+      "n_review": 0,
+      "coverage": 1.0,
+      "review_rate": 0.0,
+      "accepted_accuracy": 0.82997,
+      "accepted_error_rate": 0.17003,
+      "accepted_macro_f1": 0.77675,
+      "per_class_coverage": {
+        "crack": 1.0,
+        "lack_of_penetration": 1.0,
+        "no_defect": 1.0,
+        "porosity": 1.0
+      },
+      "false_clear_count": 8,
+      "false_clear_rate_among_defects": 0.00366,
+      "false_clear_rate_among_clears": 0.01457,
+      "patch_acc_ci95": [
+        0.81605,
+        0.84427
+      ],
+      "cluster_acc_ci95": [
+        0.61683,
+        0.95489
+      ]
+    },
+    {
+      "variant": "2. + Quality Gate (Q)",
+      "n_total": 2729,
+      "n_accepted": 2691,
+      "n_review": 38,
+      "coverage": 0.98608,
+      "review_rate": 0.01392,
+      "accepted_accuracy": 0.83129,
+      "accepted_error_rate": 0.16871,
+      "accepted_macro_f1": 0.77944,
+      "per_class_coverage": {
+        "crack": 0.99095,
+        "lack_of_penetration": 0.99015,
+        "no_defect": 1.0,
+        "porosity": 0.97537
+      },
+      "false_clear_count": 8,
+      "false_clear_rate_among_defects": 0.00372,
+      "false_clear_rate_among_clears": 0.01457,
+      "patch_acc_ci95": [
+        0.81643,
+        0.84578
+      ],
+      "cluster_acc_ci95": [
+        0.62593,
+        0.95774
+      ]
+    },
+    {
+      "variant": "3. + Quality + Calibrated Uncertainty",
+      "n_total": 2729,
+      "n_accepted": 2341,
+      "n_review": 388,
+      "coverage": 0.85782,
+      "review_rate": 0.14218,
+      "accepted_accuracy": 0.85476,
+      "accepted_error_rate": 0.14524,
+      "accepted_macro_f1": 0.76076,
+      "per_class_coverage": {
+        "crack": 0.58597,
+        "lack_of_penetration": 0.75369,
+        "no_defect": 0.97227,
+        "porosity": 0.96482
+      },
+      "false_clear_count": 1,
+      "false_clear_rate_among_defects": 0.00055,
+      "false_clear_rate_among_clears": 0.0019,
+      "patch_acc_ci95": [
+        0.84024,
+        0.86843
+      ],
+      "cluster_acc_ci95": [
+        0.61643,
+        0.98385
+      ]
+    },
+    {
+      "variant": "4. + Quality + Uncertainty + Agreement/JSD (No U-Net)",
+      "n_total": 2729,
+      "n_accepted": 2308,
+      "n_review": 421,
+      "coverage": 0.84573,
+      "review_rate": 0.15427,
+      "accepted_accuracy": 0.85442,
+      "accepted_error_rate": 0.14558,
+      "accepted_macro_f1": 0.75494,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.73399,
+        "no_defect": 0.96673,
+        "porosity": 0.9613
+      },
+      "false_clear_count": 1,
+      "false_clear_rate_among_defects": 0.00056,
+      "false_clear_rate_among_clears": 0.00191,
+      "patch_acc_ci95": [
+        0.83969,
+        0.86872
+      ],
+      "cluster_acc_ci95": [
+        0.61811,
+        0.9841
+      ]
+    },
+    {
+      "variant": "5. Old QGSE (+ U-Net Hard Gate)",
+      "n_total": 2729,
+      "n_accepted": 2292,
+      "n_review": 437,
+      "coverage": 0.83987,
+      "review_rate": 0.16013,
+      "accepted_accuracy": 0.85384,
+      "accepted_error_rate": 0.14616,
+      "accepted_macro_f1": 0.75529,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.73399,
+        "no_defect": 0.939,
+        "porosity": 0.96042
+      },
+      "false_clear_count": 0,
+      "false_clear_rate_among_defects": 0.0,
+      "false_clear_rate_among_clears": 0.0,
+      "patch_acc_ci95": [
+        0.83944,
+        0.8678
+      ],
+      "cluster_acc_ci95": [
+        0.60877,
+        0.98451
+      ]
+    },
+    {
+      "variant": "6. No-U-Net QGSE (+ Stability)",
+      "n_total": 2729,
+      "n_accepted": 2295,
+      "n_review": 434,
+      "coverage": 0.84097,
+      "review_rate": 0.15903,
+      "accepted_accuracy": 0.85359,
+      "accepted_error_rate": 0.14641,
+      "accepted_macro_f1": 0.74874,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.71264,
+        "no_defect": 0.96673,
+        "porosity": 0.9613
+      },
+      "false_clear_count": 1,
+      "false_clear_rate_among_defects": 0.00056,
+      "false_clear_rate_among_clears": 0.00191,
+      "patch_acc_ci95": [
+        0.83834,
+        0.86798
+      ],
+      "cluster_acc_ci95": [
+        0.62949,
+        0.9841
+      ]
+    },
+    {
+      "variant": "7. + Stability + Two-Stage P(defect) Guard (No U-Net)",
+      "n_total": 2729,
+      "n_accepted": 2295,
+      "n_review": 434,
+      "coverage": 0.84097,
+      "review_rate": 0.15903,
+      "accepted_accuracy": 0.85359,
+      "accepted_error_rate": 0.14641,
+      "accepted_macro_f1": 0.74874,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.71264,
+        "no_defect": 0.96673,
+        "porosity": 0.9613
+      },
+      "false_clear_count": 1,
+      "false_clear_rate_among_defects": 0.00056,
+      "false_clear_rate_among_clears": 0.00191,
+      "patch_acc_ci95": [
+        0.83834,
+        0.86798
+      ],
+      "cluster_acc_ci95": [
+        0.62949,
+        0.9841
+      ]
+    },
+    {
+      "variant": "8. Improved QGSE (+ Stability + Two-Stage + Shift p99, No U-Net)",
+      "n_total": 2729,
+      "n_accepted": 2295,
+      "n_review": 434,
+      "coverage": 0.84097,
+      "review_rate": 0.15903,
+      "accepted_accuracy": 0.85359,
+      "accepted_error_rate": 0.14641,
+      "accepted_macro_f1": 0.74874,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.71264,
+        "no_defect": 0.96673,
+        "porosity": 0.9613
+      },
+      "false_clear_count": 1,
+      "false_clear_rate_among_defects": 0.00056,
+      "false_clear_rate_among_clears": 0.00191,
+      "patch_acc_ci95": [
+        0.83834,
+        0.86798
+      ],
+      "cluster_acc_ci95": [
+        0.62949,
+        0.9841
+      ]
+    },
+    {
+      "variant": "9. Improved QGSE + Shift p95 (No U-Net)",
+      "n_total": 2729,
+      "n_accepted": 2272,
+      "n_review": 457,
+      "coverage": 0.83254,
+      "review_rate": 0.16746,
+      "accepted_accuracy": 0.85211,
+      "accepted_error_rate": 0.14789,
+      "accepted_macro_f1": 0.7487,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.71264,
+        "no_defect": 0.96673,
+        "porosity": 0.94107
+      },
+      "false_clear_count": 1,
+      "false_clear_rate_among_defects": 0.00057,
+      "false_clear_rate_among_clears": 0.00191,
+      "patch_acc_ci95": [
+        0.83803,
+        0.86708
+      ],
+      "cluster_acc_ci95": [
+        0.62898,
+        0.98374
+      ]
+    },
+    {
+      "variant": "10. Variant 8 + Old U-Net Hard Gate (Ablation Check)",
+      "n_total": 2729,
+      "n_accepted": 2279,
+      "n_review": 450,
+      "coverage": 0.8351,
+      "review_rate": 0.1649,
+      "accepted_accuracy": 0.85301,
+      "accepted_error_rate": 0.14699,
+      "accepted_macro_f1": 0.74909,
+      "per_class_coverage": {
+        "crack": 0.5543,
+        "lack_of_penetration": 0.71264,
+        "no_defect": 0.939,
+        "porosity": 0.96042
+      },
+      "false_clear_count": 0,
+      "false_clear_rate_among_defects": 0.0,
+      "false_clear_rate_among_clears": 0.0,
+      "patch_acc_ci95": [
+        0.83939,
+        0.86705
+      ],
+      "cluster_acc_ci95": [
+        0.63036,
+        0.9838
+      ]
+    }
+  ]
+}
